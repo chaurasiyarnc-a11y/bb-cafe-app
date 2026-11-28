@@ -45,26 +45,25 @@ export default function RetailPos() {
   const [customStartDate, setCustomStartDate] = useState('');
   const [customEndDate, setCustomEndDate] = useState('');
 
+  // --- FORM STATES (NAYA) ---
+  const [formBarcode, setFormBarcode] = useState(''); // Inventory me scan ke liye state
+
   // --- REAL BLUETOOTH BARCODE SCANNER LOGIC ---
   const barcodeBuffer = useRef('');
   const lastKeyTime = useRef(Date.now());
-  const searchInputRef = useRef<HTMLInputElement>(null);
 
   useEffect(() => {
     const handleKeyDown = (e: KeyboardEvent) => {
       if (activeTab !== 'billing' || !storeSettings.enableScanner) return; 
       
-      // Ignore if typing in text inputs OTHER than the search box (like phone/name inputs)
       if (document.activeElement?.tagName === 'INPUT') {
         const inputType = (document.activeElement as HTMLInputElement).type;
-        if (inputType !== 'text') return; // Ignore tel, number etc.
-        if ((document.activeElement as HTMLInputElement).placeholder.includes('Customer')) return; // Ignore Customer Name box
+        if (inputType !== 'text') return; 
+        if ((document.activeElement as HTMLInputElement).placeholder.includes('Customer')) return; 
       }
       if (document.activeElement?.tagName === 'TEXTAREA') return;
 
       const currentTime = Date.now();
-      
-      // SPEED LIMIT INCREASED TO 250ms FOR SLOW BLUETOOTH SCANNERS
       if (currentTime - lastKeyTime.current > 250) { 
         barcodeBuffer.current = ''; 
       } 
@@ -89,14 +88,13 @@ export default function RetailPos() {
     const product = inventory.find(item => item.barcode === scannedCode);
     if (product) {
       addToCart(product);
-      setSearchQuery(''); // Taki agar search box me type ho gaya ho to clear ho jaye
+      setSearchQuery(''); 
     } else {
       alert(`❌ Item not found for Barcode: ${scannedCode}`);
     }
   };
 
   const handleSearchEnter = (e: React.KeyboardEvent<HTMLInputElement>) => {
-    // Agar scanner chal raha hai (buffer mein data hai), toh ise ignore karo taaki DOUBLE add na ho
     if (barcodeBuffer.current.length >= 3) return;
 
     if (e.key === 'Enter' && searchQuery.trim() !== '') {
@@ -514,6 +512,7 @@ export default function RetailPos() {
             <h2 className="text-xl md:text-2xl font-black text-gray-800 mb-4 md:mb-6 flex items-center gap-2"><PackagePlus/> Manage Inventory & Stock</h2>
             <div className="bg-gray-50 p-4 md:p-5 rounded-xl border mb-4 md:mb-6 shadow-sm">
               <h3 className="font-bold text-gray-600 mb-3 uppercase text-xs md:text-sm">Add New Item</h3>
+              
               <form 
                 className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-3 md:gap-4" 
                 onSubmit={(e) => {
@@ -521,17 +520,37 @@ export default function RetailPos() {
                   const fd = new FormData(e.currentTarget);
                   const item = {
                     id: Date.now().toString(),
-                    barcode: (fd.get('barcode') as string) || Math.floor(Math.random()*1000000000).toString(),
+                    barcode: formBarcode.trim() || Math.floor(Math.random()*1000000000).toString(),
                     name: fd.get('name'), size: fd.get('size'), color: fd.get('color'),
                     price: Number(fd.get('price')), stock: Number(fd.get('stock')), vendor: fd.get('vendor')
                   };
                   setInventory([item, ...inventory]);
+                  setFormBarcode(''); // Reset barcode input
                   e.currentTarget.reset();
                   alert('Item Added Successfully!');
                 }}
               >
-                <input required name="name" type="text" placeholder="Item Name (e.g. Shirt) *" className="border p-2 rounded outline-none focus:border-blue-500 font-bold text-sm" />
-                <input name="barcode" type="text" placeholder="Barcode (Scan / Blank for auto)" className="border p-2 rounded outline-none focus:border-blue-500 text-sm" />
+                {/* --- NAYA BARCODE FIELD (BLUE BOX) --- */}
+                <div className="relative">
+                  <ScanBarcode className="absolute left-2.5 top-2 text-blue-500" size={16} />
+                  <input 
+                    name="barcode" 
+                    type="text" 
+                    value={formBarcode}
+                    onChange={e => setFormBarcode(e.target.value)}
+                    onKeyDown={e => {
+                      // Yahan par hum enter ko block kar rahe hain taki galti se form save na ho jaye
+                      if (e.key === 'Enter') {
+                        e.preventDefault();
+                        document.getElementById('add-item-name')?.focus(); // Enter dabte hi cursor Item Name par chala jayega
+                      }
+                    }}
+                    placeholder="Click & Scan Barcode..." 
+                    className="w-full bg-blue-50 border border-blue-300 rounded outline-none focus:border-blue-600 focus:ring-1 focus:ring-blue-600 text-sm font-mono font-bold text-blue-700 placeholder-blue-400 pl-8 p-2" 
+                  />
+                </div>
+
+                <input id="add-item-name" required name="name" type="text" placeholder="Item Name (e.g. Shirt) *" className="border p-2 rounded outline-none focus:border-blue-500 font-bold text-sm" />
                 
                 <select name="size" onChange={e => {
                   if (e.target.value === 'ADD_NEW') {
