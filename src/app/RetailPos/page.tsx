@@ -20,6 +20,7 @@ export default function RetailPos() {
     address: 'Main Market, Your City',
     upiId: 'yourname@upi',
     enableScanner: true,
+    paperSize: '80mm' // NAYA: Printer Paper Size State
   });
 
   // --- DYNAMIC SIZES & COLORS ---
@@ -45,8 +46,8 @@ export default function RetailPos() {
   const [customStartDate, setCustomStartDate] = useState('');
   const [customEndDate, setCustomEndDate] = useState('');
 
-  // --- FORM STATES (NAYA) ---
-  const [formBarcode, setFormBarcode] = useState(''); // Inventory me scan ke liye state
+  // --- FORM STATES ---
+  const [formBarcode, setFormBarcode] = useState(''); 
 
   // --- REAL BLUETOOTH BARCODE SCANNER LOGIC ---
   const barcodeBuffer = useRef('');
@@ -128,10 +129,11 @@ export default function RetailPos() {
   const discountAmount = discountType === 'flat' ? Math.min(dVal, subtotal) : (subtotal * dVal) / 100;
   const grandTotal = Math.max(0, subtotal - discountAmount);
 
-  // --- CHECKOUT & THERMAL PRINT LOGIC ---
+  // --- CHECKOUT & PRINT LOGIC (DYNAMIC PAPER SIZE) ---
   const handleCheckout = () => {
     if (cart.length === 0) return alert('Cart khali hai!');
 
+    // 1. Update Stock
     let newInventory = [...inventory];
     cart.forEach(cItem => {
       const idx = newInventory.findIndex(i => i.id === cItem.id);
@@ -139,6 +141,7 @@ export default function RetailPos() {
     });
     setInventory(newInventory);
 
+    // 2. Save Order
     const newOrder = {
       id: Date.now().toString(),
       timestamp: new Date().toISOString(),
@@ -151,6 +154,7 @@ export default function RetailPos() {
     };
     setOrders(prev => [newOrder, ...prev]);
 
+    // 3. Customer History update
     if (customerPhone) {
       setCustomers(prev => {
         const existing = prev.find(c => c.phone === customerPhone);
@@ -161,8 +165,47 @@ export default function RetailPos() {
       });
     }
 
+    // 4. Print Logic (Dynamic Paper Size)
+    const qrSize = storeSettings.paperSize === '58mm' ? 80 : storeSettings.paperSize === 'A4' ? 150 : 120;
     const upiUri = `upi://pay?pa=${storeSettings.upiId}&pn=${encodeURIComponent(storeSettings.name)}&am=${grandTotal.toFixed(2)}&cu=INR`;
-    const qrImageUrl = `https://api.qrserver.com/v1/create-qr-code/?size=150x150&data=${encodeURIComponent(upiUri)}`;
+    const qrImageUrl = `https://api.qrserver.com/v1/create-qr-code/?size=${qrSize}x${qrSize}&data=${encodeURIComponent(upiUri)}`;
+
+    let printCSS = '';
+    if (storeSettings.paperSize === '58mm') {
+      printCSS = `
+        @page { margin: 0; size: 58mm auto; }
+        body { font-family: monospace; padding: 2mm; width: 48mm; margin: 0 auto; color: black; font-size: 10px; }
+        h2 { font-size: 14px; font-weight: bold; margin: 0; text-align: center; }
+        p, .left-text { font-size: 10px; margin: 2px 0; text-align: center; }
+        table { font-size: 10px; }
+        .grand-total { font-size: 12px; }
+        .qr-img { width: 80px; height: 80px; }
+      `;
+    } else if (storeSettings.paperSize === 'A4') {
+      printCSS = `
+        @page { margin: 10mm; size: A4 portrait; }
+        body { font-family: sans-serif; padding: 10mm; max-width: 150mm; margin: 0 auto; color: black; font-size: 14px; border: 1px solid #ccc; border-radius: 8px; }
+        h2 { font-size: 24px; font-weight: bold; margin: 0; text-align: center; color: #333; }
+        p, .left-text { font-size: 14px; margin: 4px 0; text-align: center; }
+        .left-text { text-align: left; background: #f9f9f9; padding: 10px; border-radius: 5px; margin: 10px 0; }
+        table { font-size: 14px; margin-top: 20px; }
+        th, td { padding: 8px 4px; border-bottom: 1px solid #ddd; }
+        .totals { margin-top: 20px; }
+        .grand-total { font-size: 18px; border-top: 2px solid #333; border-bottom: 2px solid #333; padding: 10px 0; }
+        .qr-img { width: 150px; height: 150px; }
+      `;
+    } else { // 80mm Default
+      printCSS = `
+        @page { margin: 0; size: 80mm auto; }
+        body { font-family: monospace; padding: 5mm; width: 70mm; margin: 0 auto; color: black; font-size: 12px; }
+        h2 { font-size: 18px; font-weight: bold; margin: 0; text-align: center; }
+        p, .left-text { font-size: 12px; margin: 2px 0; text-align: center; }
+        .left-text { text-align: left; }
+        table { font-size: 12px; }
+        .grand-total { font-size: 16px; }
+        .qr-img { width: 120px; height: 120px; }
+      `;
+    }
 
     const printWindow = window.open('', '_blank');
     if (!printWindow) return;
@@ -171,17 +214,13 @@ export default function RetailPos() {
       <html>
         <head>
           <style>
-            @page { margin: 0; size: 80mm auto; }
-            body { font-family: monospace; padding: 5mm; width: 70mm; margin: 0 auto; color: black; }
-            h2 { text-align: center; margin: 0; font-size: 18px; font-weight: bold; }
-            p { text-align: center; margin: 2px 0; font-size: 12px; }
-            .left-text { text-align: left; margin-top: 10px; font-size: 12px; font-weight: bold; }
-            table { width: 100%; border-collapse: collapse; margin-top: 10px; font-size: 12px; }
-            th, td { text-align: left; padding: 4px 0; border-bottom: 1px dashed black; }
+            ${printCSS}
+            table { width: 100%; border-collapse: collapse; margin-top: 10px; }
+            th, td { text-align: left; border-bottom: 1px dashed black; padding: 4px 0; }
             th:last-child, td:last-child { text-align: right; }
-            .totals { margin-top: 10px; font-size: 13px; font-weight: bold; }
+            .totals { font-weight: bold; }
             .totals div { display: flex; justify-content: space-between; margin-bottom: 3px; }
-            .grand-total { font-size: 16px; border-top: 2px solid black; border-bottom: 2px solid black; padding: 5px 0; }
+            .grand-total { border-top: 2px solid black; border-bottom: 2px solid black; display: flex; justify-content: space-between; font-weight: bold; }
             .qr-section { text-align: center; margin-top: 15px; border-top: 1px dashed black; padding-top: 10px; }
           </style>
         </head>
@@ -190,12 +229,21 @@ export default function RetailPos() {
           <p>${storeSettings.address}</p>
           <p>Mob: ${storeSettings.phone}</p>
           <p>---------------------------------</p>
-          <div class="left-text">
-            Customer: ${customerName || 'Guest'}<br>
-            Phone: ${customerPhone || 'N/A'}<br>
-            Date: ${new Date().toLocaleString()}
-          </div>
-          <p>---------------------------------</p>
+          
+          ${(customerName || customerPhone) ? `
+            <div class="left-text">
+              Customer: ${customerName || 'Guest'}<br>
+              Phone: ${customerPhone || 'N/A'}<br>
+              Date: ${new Date().toLocaleString()}
+            </div>
+            <p>---------------------------------</p>
+          ` : `
+            <div class="left-text">
+              Date: ${new Date().toLocaleString()}<br>
+              Walk-in Guest
+            </div>
+          `}
+
           <table>
             <tr><th>Item</th><th>Qty</th><th>Total</th></tr>
             ${cart.map(item => `
@@ -206,18 +254,21 @@ export default function RetailPos() {
               </tr>
             `).join('')}
           </table>
-          <div class="totals">
+
+          <div class="totals" style="margin-top:15px;">
             <div><span>Subtotal:</span> <span>Rs. ${subtotal}</span></div>
             ${discountAmount > 0 ? `<div><span>Discount:</span> <span>- Rs. ${discountAmount.toFixed(2)}</span></div>` : ''}
-            <div class="grand-total"><span>TOTAL:</span> <span>Rs. ${grandTotal.toFixed(2)}</span></div>
+            <div class="grand-total" style="margin-top:10px;"><span>TOTAL:</span> <span>Rs. ${grandTotal.toFixed(2)}</span></div>
           </div>
+
           ${storeSettings.upiId ? `
             <div class="qr-section">
               <p>Scan to Pay: Rs. ${grandTotal.toFixed(2)}</p>
-              <img src="${qrImageUrl}" alt="UPI QR" style="width: 120px; height: 120px; margin: 5px 0;" />
+              <img src="${qrImageUrl}" alt="UPI QR" class="qr-img" style="margin: 5px 0;" />
               <p style="font-size: 10px;">${storeSettings.upiId}</p>
             </div>
           ` : ''}
+          
           <p style="margin-top: 20px;">Thank You for Shopping!</p>
           <p>No Exchange without Bill.</p>
         </body>
@@ -308,7 +359,6 @@ export default function RetailPos() {
         {/* TAB 1: BILLING (POS) */}
         {activeTab === 'billing' && (
           <>
-            {/* LEFT AREA: SEARCH & ITEMS */}
             <div className={`w-full md:w-[60%] p-4 md:p-6 flex-col h-full bg-gray-50 md:border-r ${showMobileCart ? 'hidden md:flex' : 'flex'}`}>
               <h1 className="hidden md:flex text-xl font-black text-gray-800 mb-4 items-center gap-2"><Shirt className="text-blue-600"/> Checkout Counter</h1>
               <div className="relative mb-4 md:mb-6 shrink-0">
@@ -341,9 +391,8 @@ export default function RetailPos() {
               </div>
             </div>
 
-            {/* RIGHT AREA: CART */}
+            {/* CART SIDE */}
             <div className={`w-full md:w-[40%] bg-white flex-col h-full shadow-xl z-30 absolute inset-0 md:relative md:inset-auto ${showMobileCart ? 'flex' : 'hidden md:flex'}`}>
-              
               <div className="md:hidden bg-gray-900 text-white p-3 flex items-center gap-2 shrink-0">
                 <button onClick={() => setShowMobileCart(false)} className="p-1 bg-gray-800 rounded-full"><ArrowLeft size={20}/></button>
                 <span className="font-bold">Back to Products</span>
@@ -422,14 +471,9 @@ export default function RetailPos() {
 
             {/* Mobile Floating Cart Button */}
             {!showMobileCart && (
-              <button 
-                onClick={() => setShowMobileCart(true)} 
-                className="md:hidden fixed bottom-20 right-4 w-14 h-14 bg-orange-600 text-white rounded-full flex items-center justify-center shadow-[0_4px_20px_rgba(234,88,12,0.5)] z-40 animate-bounce"
-              >
+              <button onClick={() => setShowMobileCart(true)} className="md:hidden fixed bottom-20 right-4 w-14 h-14 bg-orange-600 text-white rounded-full flex items-center justify-center shadow-[0_4px_20px_rgba(234,88,12,0.5)] z-40 animate-bounce">
                 <ShoppingBag size={24} />
-                <span className="absolute -top-1 -right-1 bg-red-600 text-white text-[10px] font-black w-5 h-5 flex items-center justify-center rounded-full border-2 border-white">
-                  {cart.length}
-                </span>
+                <span className="absolute -top-1 -right-1 bg-red-600 text-white text-[10px] font-black w-5 h-5 flex items-center justify-center rounded-full border-2 border-white">{cart.length}</span>
               </button>
             )}
           </>
@@ -525,12 +569,12 @@ export default function RetailPos() {
                     price: Number(fd.get('price')), stock: Number(fd.get('stock')), vendor: fd.get('vendor')
                   };
                   setInventory([item, ...inventory]);
-                  setFormBarcode(''); // Reset barcode input
+                  setFormBarcode(''); 
                   e.currentTarget.reset();
                   alert('Item Added Successfully!');
                 }}
               >
-                {/* --- NAYA BARCODE FIELD (BLUE BOX) --- */}
+                {/* BLUE BARCODE BOX */}
                 <div className="relative">
                   <ScanBarcode className="absolute left-2.5 top-2 text-blue-500" size={16} />
                   <input 
@@ -539,13 +583,12 @@ export default function RetailPos() {
                     value={formBarcode}
                     onChange={e => setFormBarcode(e.target.value)}
                     onKeyDown={e => {
-                      // Yahan par hum enter ko block kar rahe hain taki galti se form save na ho jaye
                       if (e.key === 'Enter') {
                         e.preventDefault();
-                        document.getElementById('add-item-name')?.focus(); // Enter dabte hi cursor Item Name par chala jayega
+                        document.getElementById('add-item-name')?.focus(); 
                       }
                     }}
-                    placeholder="Click & Scan Barcode..." 
+                    placeholder="Scan Barcode here..." 
                     className="w-full bg-blue-50 border border-blue-300 rounded outline-none focus:border-blue-600 focus:ring-1 focus:ring-blue-600 text-sm font-mono font-bold text-blue-700 placeholder-blue-400 pl-8 p-2" 
                   />
                 </div>
@@ -671,6 +714,7 @@ export default function RetailPos() {
 
               <div className="bg-gray-50 p-4 md:p-6 rounded-xl border space-y-6">
                 <h3 className="font-black text-gray-700 flex items-center gap-2"><Bluetooth size={18}/> Hardware Settings</h3>
+                
                 <div className="bg-white p-4 border rounded-lg">
                   <div className="flex justify-between items-center mb-2">
                     <label className="font-bold text-gray-700 flex items-center gap-2"><ScanBarcode size={16}/> Barcode Scanner (USB/BT)</label>
@@ -678,6 +722,24 @@ export default function RetailPos() {
                   </div>
                   <p className="text-[10px] md:text-xs text-gray-500">Enable this to allow scanners to auto-add items to the cart.</p>
                 </div>
+
+                {/* --- NAYA: PRINTER PAPER SIZE SELECTOR --- */}
+                <div className="bg-white p-4 border rounded-lg">
+                  <label className="font-bold text-gray-700 flex items-center gap-2 mb-2">
+                    <Printer size={16}/> Printer Paper Size
+                  </label>
+                  <select 
+                    value={storeSettings.paperSize} 
+                    onChange={e => setStoreSettings({...storeSettings, paperSize: e.target.value})} 
+                    className="w-full p-2 border rounded text-sm font-bold cursor-pointer outline-none bg-gray-50"
+                  >
+                    <option value="80mm">80mm Thermal Printer (Standard)</option>
+                    <option value="58mm">58mm Thermal Printer (Mini)</option>
+                    <option value="A4">A4 Size Printer (Normal/Laser)</option>
+                  </select>
+                  <p className="text-[10px] md:text-xs text-gray-500 mt-2">Bill print karte waqt aapke printer ke hisaab se page adjust ho jayega.</p>
+                </div>
+
                 <button onClick={()=>alert('Hardware & Store Settings Saved Successfully!')} className="w-full bg-green-600 text-white font-black py-3 rounded shadow hover:bg-green-500">Save All Settings</button>
               </div>
             </div>
