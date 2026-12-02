@@ -211,7 +211,7 @@ export default function BbCafeHome() {
   const [confettiActive, setConfettiActive] = useState(false);
  const THREE_HOURS_MS = 3 * 60 * 60 * 1000;
   const [shareCount, setShareCount] = useState<number>(0);
-  const [lastShareRewardAt, setLastShareRewardAt] = useState<number>(0);
+  const [hasEarnedShareReward, setHasEarnedShareReward] = useState<boolean>(false);
   const [lastShareTime, setLastShareTime] = useState<number>(0);
   const [distanceKm, setDistanceKm] = useState<number | null>(null);
   const [deferredPrompt, setDeferredPrompt] = useState<any>(null);
