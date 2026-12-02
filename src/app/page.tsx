@@ -1671,17 +1671,16 @@ const handleCustomerRedeem = (ruleId: string, rewardName: string, pointsCost: nu
   };
 
 // --- Real-time Watchers ---
-  useEffect(() => {
+ useEffect(() => {
     if (!customerDetails?.phone) {
       setCustomerPoints(0);
       setWalletBalance(0);
       setShareCount(0);
-      setLastShareRewardAt(0);
+      setHasEarnedShareReward(false); // 👈 इसे बदलें
       setPointsHistory([]);
       setLiveOrder(null);
       return;
     }
-    
     const phoneClean = customerDetails.phone.replace("+91", "").trim();
     
     const unsubPoints = onSnapshot(doc(db, "customer_points", phoneClean), (snap) => {
