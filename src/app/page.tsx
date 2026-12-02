@@ -1480,16 +1480,13 @@ const handleGoogleLogin = async () => {
       return;
     }
 
-   const now = Date.now();
-    if (lastShareRewardAt > 0 && (now - lastShareRewardAt) < THREE_HOURS_MS) {
-      const totalMinsLeft = Math.max(1, Math.ceil((THREE_HOURS_MS - (now - lastShareRewardAt)) / (60 * 1000)));
-      const hLeft = Math.floor(totalMinsLeft / 60);
-      const mLeft = totalMinsLeft % 60;
-      const waitText = hLeft > 0 ? (mLeft > 0 ? `${hLeft}h ${mLeft}m` : `${hLeft}h`) : `${mLeft}m`;
-      toast.error(isHindi ? `अगला शेयर बोनस ${waitText} बाद मिलेगा!` : `Next share bonus available in ${waitText}!`);
+    // 👉 अगर पहले ही शेयर बोनस मिल चुका है, तो आगे न बढ़ें
+    if (hasEarnedShareReward) {
+      toast.error(isHindi ? "आप पहले ही अपना वन-टाइम शेयर बोनस प्राप्त कर चुके हैं!" : "You have already claimed your one-time share bonus!");
       return;
     }
 
+    const now = Date.now();
     if (now - lastShareTime < 5000) {
       toast.error(isHindi ? "कृपया अगले शेयर से पहले 5 सेकंड रुकें!" : "Please wait 5 seconds before next share!");
       return;
@@ -1507,23 +1504,21 @@ const handleGoogleLogin = async () => {
         const userSnap = await transaction.get(userDocRef);
         const currentData = userSnap.exists() ? userSnap.data() : {};
 
-        const rawRewardAt = currentData.lastShareRewardAt;
-        const lastRewardMs = rawRewardAt?.toMillis ? rawRewardAt.toMillis() : (Number(rawRewardAt) || 0);
-
-        if (lastRewardMs > 0 && (now - lastRewardMs) < THREE_HOURS_MS) {
+        if (currentData.hasEarnedShareReward) {
           updatedCount = 5;
           return;
         }
 
-        const prevCount = (currentData.shareCount || 0) >= 5 ? 0 : (currentData.shareCount || 0);
+        const prevCount = currentData.shareCount || 0;
         const newCount = prevCount + 1;
         updatedCount = newCount;
 
         if (newCount >= 5) {
           rewardJustUnlocked = true;
+          // 👉 एक बार 5 शेयर पूरे होने पर hasEarnedShareReward को true कर दें
           transaction.set(userDocRef, {
             shareCount: 5,
-            lastShareRewardAt: serverTimestamp(),
+            hasEarnedShareReward: true,
             points: increment(1)
           }, { merge: true });
         } else {
@@ -1534,16 +1529,19 @@ const handleGoogleLogin = async () => {
       });
 
       setShareCount(updatedCount);
+      if (updatedCount === 5 && !rewardJustUnlocked) {
+         setHasEarnedShareReward(true);
+      }
 
       if (rewardJustUnlocked) {
-        setLastShareRewardAt(Date.now());
+        setHasEarnedShareReward(true);
         await addDoc(collection(db, "customer_points", phoneClean, "history"), {
           type: 'earn',
           points: 1,
-          description: `Shared app 5 times! (3-Hour Bonus) 🎁`,
+          description: `Shared app 5 times! (One-Time Bonus) 🎁`,
           timestamp: new Date()
         });
-        toast.success(isHindi ? "मुफ़्त +1 पॉइंट आपके अकाउंट में जोड़ा गया! (अगला बोनस 3 घंटे बाद)" : "Free +1 point added! (Next bonus in 3 hours)");
+        toast.success(isHindi ? "मुफ़्त +1 पॉइंट आपके अकाउंट में जोड़ा गया! (वन-टाइम बोनस)" : "Free +1 point added! (One-Time Bonus)");
       }
     } catch (err) {
       console.error(err);
