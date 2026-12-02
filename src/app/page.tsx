@@ -2948,24 +2948,25 @@ const handleCustomerRedeem = (ruleId: string, rewardName: string, pointsCost: nu
                       </div>
                     )}
 
-                  <div className="pt-1.5 flex flex-col gap-2 font-sans">
+                 <div className="pt-1.5 flex flex-col gap-2 font-sans">
                       <div className="flex justify-between items-center text-[9px]">
                         <span className="dark:text-gray-400 text-neutral-700 font-black uppercase">{isHindi ? "शेयर प्रोग्रेस:" : "Share Progress:"}</span>
                        <span className="text-yellow-600 dark:text-yellow-400 font-black bg-yellow-100 dark:bg-yellow-400/10 px-2 py-0.5 rounded border border-yellow-300 dark:border-yellow-400/20 font-mono">
-                          {isShareCooldownActive ? `5/5 Claimed ✅ (${shareTimeLeftText} left)` : `${displayShareCount}/5 Shared`}
+                          {hasEarnedShareReward ? `Claimed ✅` : `${shareCount}/5 Shared`}
                         </span>
                       </div>
                       <button
                         type="button"
                         onClick={handleShareApp}
+                        disabled={hasEarnedShareReward}
                         className={`w-full font-black py-2.5 rounded-xl text-[10px] uppercase flex items-center justify-center gap-1 shadow-md transition-all ${
-                          isShareCooldownActive
-                            ? 'bg-neutral-200 dark:bg-white/10 text-neutral-700 dark:text-gray-300'
-                            : 'bg-green-600 text-white'
+                          hasEarnedShareReward
+                            ? 'bg-neutral-200 dark:bg-white/10 text-neutral-500 dark:text-gray-400 cursor-not-allowed'
+                            : 'bg-green-600 text-white hover:bg-green-500'
                         }`}
                       >
-                        {isShareCooldownActive
-                          ? (isHindi ? `${shareTimeLeftText} बाद फिर +1 पॉइंट मिलेगा ⏳ (शेयर करें)` : `Next +1 Pt in ${shareTimeLeftText} ⏳ (Share Again)`)
+                        {hasEarnedShareReward
+                          ? (isHindi ? "शेयर बोनस प्राप्त कर लिया गया ✅" : "Share Bonus Claimed ✅")
                           : (isHindi ? "5 बार शेयर करके मुफ्त +1 पॉइंट कमाएं! 🎁" : "Share 5 times to earn +1 free point! 🎁")}
                       </button>
                     </div>
