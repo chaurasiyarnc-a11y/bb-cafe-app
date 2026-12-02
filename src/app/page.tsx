@@ -1691,14 +1691,9 @@ const handleCustomerRedeem = (ruleId: string, rewardName: string, pointsCost: nu
         const data = snap.data();
         setCustomerPoints(data.points || 0);
         setWalletBalance(data.walletBalance || 0);
-        setShareCount(data.shareCount || 0);
-        setIsAccountLocked(data.isLocked || false); // 👉 NEW
-        const rawRewardAt = data.lastShareRewardAt;
-        if (rawRewardAt) {
-          setLastShareRewardAt(rawRewardAt.toMillis ? rawRewardAt.toMillis() : (Number(rawRewardAt) || 0));
-        } else if (!snap.metadata.hasPendingWrites) {
-          setLastShareRewardAt(0);
-        }
+       setShareCount(data.shareCount || 0);
+        setIsAccountLocked(data.isLocked || false);
+        setHasEarnedShareReward(data.hasEarnedShareReward || false);
       }
     }, (error) => console.warn("Points live check subscription bypassed:", error));
 
