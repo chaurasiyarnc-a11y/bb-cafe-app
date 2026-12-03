@@ -397,12 +397,32 @@ export default function StaffManagement({ currentUser }: { currentUser: any }) {
                           )}
                         </td>
                       </tr>
-                    ))}
-                  </tbody>
-                </table>
-              </div>
-            </div>
-          )}
+                ))}
+              </tbody>
+              {/* 👉 NEW: TABLE FOOTER FOR TOTALS */}
+              {salaryReport.length > 0 && (
+                <tfoot className="bg-neutral-100 dark:bg-neutral-800 border-t-2 border-neutral-300 dark:border-neutral-700 sticky bottom-0 z-10">
+                  <tr>
+                    <td colSpan={3} className="py-3 px-4 font-black text-right uppercase text-neutral-800 dark:text-neutral-200 text-[11px]">
+                      Grand Total (कुल) :
+                    </td>
+                    <td className="py-3 px-4 text-center font-mono font-black text-green-600 text-sm">
+                      ₹{salaryReport.reduce((sum, staff) => sum + (staff.earnedSalary || 0), 0)}
+                    </td>
+                    <td className="py-3 px-4 text-center font-mono font-black text-red-500 text-sm">
+                      - ₹{salaryReport.reduce((sum, staff) => sum + (staff.totalAdvance || 0), 0)}
+                    </td>
+                    <td className="py-3 px-4 text-right font-mono font-black text-orange-600 text-base bg-orange-100 dark:bg-orange-900/30 border-l border-orange-200 dark:border-orange-800/50">
+                      ₹{salaryReport.reduce((sum, staff) => sum + (staff.netPayable || 0), 0)}
+                    </td>
+                    <td className="py-3 px-4 text-center"></td>
+                  </tr>
+                </tfoot>
+              )}
+            </table>
+          </div>
+        </div>
+      )}
         </>
       )}
 
