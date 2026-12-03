@@ -21,13 +21,17 @@ export default function StaffManagement({ currentUser }: { currentUser: any }) {
   const [attendanceData, setAttendanceData] = useState<{ [staffId: string]: string }>({});
   const [isLoading, setIsLoading] = useState(false);
 
-  // 3. Salary States
+  // 3. Salary & Advance States
   const [salaryMonth, setSalaryMonth] = useState(new Date().toISOString().slice(0, 7)); // YYYY-MM
   const [salaryReport, setSalaryReport] = useState<any[]>([]);
   const [isAdvanceModalOpen, setIsAdvanceModalOpen] = useState(false);
   const [selectedStaff, setSelectedStaff] = useState<any>(null);
   const [advanceAmount, setAdvanceAmount] = useState<number | ''>('');
   const [advanceNote, setAdvanceNote] = useState('');
+  
+  // 👉 NEW: Back Date & Drawer Deduction Logic
+  const [advanceDate, setAdvanceDate] = useState(new Date().toISOString().split('T')[0]);
+  const [deductFromDrawer, setDeductFromDrawer] = useState(true);
 
   // -----------------------------------------------------
   // 🟢 FETCH EMPLOYEES
@@ -160,30 +164,39 @@ export default function StaffManagement({ currentUser }: { currentUser: any }) {
 
     const toastId = toast.loading("एडवांस दर्ज हो रहा है...");
     try {
+      // 1. Save in Staff Payments (ताकि सैलरी से कट जाए)
       await addDoc(collection(db, "staff_payments"), {
         staffId: selectedStaff.id,
         staffName: selectedStaff.name,
         amount: Number(advanceAmount),
         type: 'advance',
-        month: salaryMonth,
-        date: new Date().toISOString().split('T')[0],
+        month: salaryMonth, // किस महीने की सैलरी से कटेगा
+        date: advanceDate, // 👉 यूज़र द्वारा चुनी गई तारीख
         note: advanceNote,
-        timestamp: new Date(),
+        timestamp: new Date(`${advanceDate}T12:00:00`), 
         givenBy: currentUser?.name || 'Admin'
       });
 
-      await addDoc(collection(db, "daily_expenses"), {
-        title: `Staff Advance: ${selectedStaff.name}`,
-        amount: Number(advanceAmount),
-        category: 'Staff Salary / Advance',
-        source: 'drawer',
-        date: new Date().toISOString().split('T')[0],
-        timestamp: new Date(),
-        enteredBy: currentUser?.name || 'Admin'
-      });
+      // 2. Save in Daily Expenses (गल्ले का खर्च - सिर्फ तब जब चेकबॉक्स ON हो)
+      if (deductFromDrawer) {
+        await addDoc(collection(db, "daily_expenses"), {
+          title: `Staff Advance: ${selectedStaff.name}`,
+          amount: Number(advanceAmount),
+          category: 'Staff Salary / Advance',
+          source: 'drawer',
+          date: advanceDate, // 👉 यूज़र द्वारा चुनी गई तारीख
+          timestamp: new Date(`${advanceDate}T12:00:00`),
+          enteredBy: currentUser?.name || 'Admin'
+        });
+      }
 
       toast.dismiss(toastId);
-      toast.success("एडवांस दर्ज हो गया और गल्ले से कट गया! ✅");
+      if (deductFromDrawer) {
+        toast.success(`एडवांस दर्ज हो गया और गल्ले से कट गया! ✅`);
+      } else {
+        toast.success(`एडवांस दर्ज हुआ (गल्ले से नहीं कटा)! ✅`);
+      }
+      
       setIsAdvanceModalOpen(false);
       setAdvanceAmount('');
       setAdvanceNote('');
@@ -199,13 +212,15 @@ export default function StaffManagement({ currentUser }: { currentUser: any }) {
 
     const toastId = toast.loading("सैलरी सेटल हो रही है...");
     try {
+      const todayDateStr = new Date().toISOString().split('T')[0];
+
       await addDoc(collection(db, "staff_payments"), {
         staffId: staff.id,
         staffName: staff.name,
         amount: staff.netPayable,
         type: 'settlement',
         month: salaryMonth,
-        date: new Date().toISOString().split('T')[0],
+        date: todayDateStr,
         note: "Full Month Settlement",
         timestamp: new Date(),
         givenBy: currentUser?.name || 'Admin'
@@ -217,7 +232,7 @@ export default function StaffManagement({ currentUser }: { currentUser: any }) {
           amount: staff.netPayable,
           category: 'Staff Salary / Advance',
           source: 'drawer',
-          date: new Date().toISOString().split('T')[0],
+          date: todayDateStr,
           timestamp: new Date(),
           enteredBy: currentUser?.name || 'Admin'
         });
@@ -363,7 +378,12 @@ export default function StaffManagement({ currentUser }: { currentUser: any }) {
                           ) : (
                             <div className="flex gap-2 justify-center">
                               <button 
-                                onClick={() => { setSelectedStaff(staff); setIsAdvanceModalOpen(true); }}
+                                onClick={() => { 
+                                  setSelectedStaff(staff); 
+                                  setIsAdvanceModalOpen(true);
+                                  setAdvanceDate(new Date().toISOString().split('T')[0]);
+                                  setDeductFromDrawer(true);
+                                }}
                                 className="bg-red-50 hover:bg-red-100 text-red-600 border border-red-200 px-3 py-1.5 rounded-lg text-[10px] font-black uppercase transition-colors"
                               >
                                 Advance
@@ -388,7 +408,7 @@ export default function StaffManagement({ currentUser }: { currentUser: any }) {
       )}
 
       {/* ========================================== */}
-      {/* ADD/EDIT EMPLOYEE MODAL (NO PIN REQUIRED) */}
+      {/* ADD/EDIT EMPLOYEE MODAL */}
       {/* ========================================== */}
       {isEmpModalOpen && (
         <div className="fixed inset-0 bg-black/80 backdrop-blur-sm z-[60] flex items-center justify-center p-4">
@@ -473,15 +493,31 @@ export default function StaffManagement({ currentUser }: { currentUser: any }) {
             </div>
 
             <form onSubmit={handleGiveAdvance} className="space-y-3">
+              
               <div className="space-y-1">
                 <label className="text-[10px] font-black uppercase text-neutral-500">Advance Amount (₹) *</label>
                 <input type="number" required min={1} max={selectedStaff?.netPayable} value={advanceAmount} onChange={e => setAdvanceAmount(e.target.value === '' ? '' : Number(e.target.value))} placeholder="Max: ₹" className="w-full bg-neutral-100 dark:bg-neutral-950 border border-neutral-300 dark:border-neutral-700 rounded-xl px-3 py-2 text-sm font-mono font-black outline-none focus:border-red-500" autoFocus />
-                <p className="text-[9px] text-red-500">यह अमाउंट सीधे आज के गल्ले (Drawer) से कटेगा।</p>
               </div>
-              <div className="space-y-1">
-                <label className="text-[10px] font-black uppercase text-neutral-500">Note (Optional)</label>
-                <input type="text" value={advanceNote} onChange={e => setAdvanceNote(e.target.value)} placeholder="Reason for advance..." className="w-full bg-neutral-100 dark:bg-neutral-950 border border-neutral-300 dark:border-neutral-700 rounded-xl px-3 py-2 text-xs font-bold outline-none" />
+              
+              <div className="grid grid-cols-2 gap-2">
+                <div className="space-y-1">
+                  <label className="text-[10px] font-black uppercase text-neutral-500">तारीख (Date)</label>
+                  <input type="date" value={advanceDate} onChange={e => setAdvanceDate(e.target.value)} className="w-full bg-neutral-100 dark:bg-neutral-950 border border-neutral-300 dark:border-neutral-700 rounded-xl px-3 py-1.5 text-xs font-bold outline-none cursor-pointer" />
+                </div>
+                <div className="space-y-1">
+                  <label className="text-[10px] font-black uppercase text-neutral-500">Note (Optional)</label>
+                  <input type="text" value={advanceNote} onChange={e => setAdvanceNote(e.target.value)} placeholder="Reason..." className="w-full bg-neutral-100 dark:bg-neutral-950 border border-neutral-300 dark:border-neutral-700 rounded-xl px-3 py-1.5 text-xs font-bold outline-none" />
+                </div>
               </div>
+
+              {/* 👉 NEW: Drawer Deduction Checkbox */}
+              <div className="pt-2 border-t border-neutral-200 dark:border-neutral-800">
+                <label className="flex items-center gap-2 cursor-pointer bg-red-50 dark:bg-red-900/10 p-2 rounded-xl border border-red-200 dark:border-red-800/40">
+                  <input type="checkbox" checked={deductFromDrawer} onChange={e => setDeductFromDrawer(e.target.checked)} className="w-4 h-4 accent-red-600" />
+                  <span className="text-xs font-bold text-red-700 dark:text-red-400">इस एडवांस को गल्ले के खर्चे (Expense Book) में भी जोड़ें</span>
+                </label>
+              </div>
+
               <button type="submit" className="w-full py-3 bg-red-600 hover:bg-red-500 text-white font-black uppercase text-xs rounded-xl shadow-lg mt-2">
                 Confirm & Pay Advance
               </button>
