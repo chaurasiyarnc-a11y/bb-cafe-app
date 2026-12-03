@@ -14440,6 +14440,60 @@ onChange={handleTitleCaseChange(setAuditSearchQuery)}
               </form>
             </motion.div>
           </div>
+       )}
+      </AnimatePresence>
+
+      {/* 👉 NEW POPUP: UDHARI CUSTOMERS LIST MODAL */}
+      <AnimatePresence>
+        {isUdhariCustomersModalOpen && (
+          <div className="fixed inset-0 bg-black/80 backdrop-blur-sm z-[110] flex items-center justify-center p-4">
+            <motion.div initial={{ scale: 0.95 }} animate={{ scale: 1 }} exit={{ scale: 0.95 }} className="bg-white dark:bg-neutral-900 border border-neutral-300 dark:border-neutral-800 max-w-lg w-full rounded-3xl p-6 shadow-2xl flex flex-col max-h-[85vh]">
+              <div className="flex justify-between items-center border-b border-neutral-200 dark:border-neutral-800 pb-3 shrink-0 mb-4">
+                <h3 className="font-black text-sm uppercase text-red-600 flex items-center gap-2">
+                  👥 उधार वाले ग्राहक ({uniqueUdhariCustomers.length})
+                </h3>
+                <button onClick={() => setIsUdhariCustomersModalOpen(false)} className="text-neutral-500 hover:text-red-500 bg-neutral-100 dark:bg-neutral-800 p-1.5 rounded-full transition-colors">
+                  <X size={20} />
+                </button>
+              </div>
+              
+              <div className="overflow-y-auto pr-1 flex-1 space-y-3">
+                {uniqueUdhariCustomers.length === 0 ? (
+                  <p className="text-center py-10 text-neutral-500 font-bold text-xs">कोई भी उधार पेंडिंग नहीं है!</p>
+                ) : (
+                  uniqueUdhariCustomers.map((cust, idx) => (
+                    <div key={idx} className="bg-red-50/50 dark:bg-red-900/10 border border-red-200 dark:border-red-800/40 p-3 rounded-2xl flex justify-between items-center hover:border-red-400 transition-colors shadow-sm">
+                      <div>
+                        <p className="font-black text-sm text-neutral-900 dark:text-white uppercase">{cust.name}</p>
+                        {cust.phone ? (
+                          <p className="text-[10px] text-neutral-500 font-mono mt-0.5">📞 {cust.phone}</p>
+                        ) : (
+                          <p className="text-[9px] text-red-400 italic mt-0.5">नंबर सेव नहीं है</p>
+                        )}
+                        <span className="bg-red-100 dark:bg-red-900/30 text-red-700 dark:text-red-400 border border-red-200 dark:border-red-800/50 text-[9px] font-bold px-1.5 py-0.5 rounded inline-block mt-1.5">
+                          {cust.billCount} Bills Pending
+                        </span>
+                      </div>
+                      <div className="text-right flex flex-col items-end gap-2">
+                        <p className="font-mono font-black text-lg text-red-600 dark:text-red-400">₹{cust.totalDue}</p>
+                        <button 
+                          onClick={() => {
+                            if (!cust.phone) return toast.error("इस ग्राहक का नंबर सेव नहीं है!");
+                            // पुराने फंक्शन का उपयोग कर रहे हैं (ताकि सारा बिल विवरण WhatsApp पर जाए)
+                            handleSendUdhariReminder({ customerPhone: cust.phone, customerName: cust.name });
+                          }}
+                          disabled={!cust.phone}
+                          className="px-3 py-1.5 bg-green-600 hover:bg-green-500 disabled:bg-neutral-200 dark:disabled:bg-neutral-800 disabled:text-neutral-400 text-white rounded-lg text-[10px] font-black uppercase shadow-sm flex items-center gap-1.5 transition-colors"
+                        >
+                          <SafeSend size={12} /> WA Reminder
+                        </button>
+                      </div>
+                    </div>
+                  ))
+                )}
+              </div>
+            </motion.div>
+          </div>
         )}
       </AnimatePresence>
     </div>
