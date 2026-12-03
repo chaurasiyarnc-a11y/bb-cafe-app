@@ -8902,13 +8902,23 @@ onChange={handleTitleCaseChange(setUdhariSearchQuery)}
                    </button>
                 </div>
 
-                <div className="space-y-3 overflow-y-auto flex-1 pr-1">
+               <div className="space-y-3 overflow-y-auto flex-1 pr-1">
                   {isUdhariLoading ? (
                     <div className="flex justify-center py-20"><Loader2 className="animate-spin text-red-500" size={32} /></div>
                   ) : dueOrders.filter(o => !udhariSearchQuery || String(o.customerName).toLowerCase().includes(udhariSearchQuery.toLowerCase()) || String(o.customerPhone).includes(udhariSearchQuery) || String(o.billNumber).includes(udhariSearchQuery)).length === 0 ? (
                     <div className="text-center py-24 text-neutral-500 font-bold text-xs">कोई भी उधार (Due) पेंडिंग नहीं है। 🎉</div>
                   ) : (
-                   dueOrders.filter(o => !udhariSearchQuery || String(o.customerName).toLowerCase().includes(udhariSearchQuery.toLowerCase()) || String(o.customerPhone).includes(udhariSearchQuery) || String(o.billNumber).includes(udhariSearchQuery)).map(order => {
+                   dueOrders
+                     .filter(o => !udhariSearchQuery || String(o.customerName).toLowerCase().includes(udhariSearchQuery.toLowerCase()) || String(o.customerPhone).includes(udhariSearchQuery) || String(o.billNumber).includes(udhariSearchQuery))
+                     .sort((a, b) => {
+                        const timeA = a.timestamp?.toDate ? a.timestamp.toDate().getTime() : new Date(a.timestamp || 0).getTime();
+                        const timeB = b.timestamp?.toDate ? b.timestamp.toDate().getTime() : new Date(b.timestamp || 0).getTime();
+                        
+                        if (udhariSortBy === 'oldest') return timeA - timeB;
+                        if (udhariSortBy === 'amount_high') return (Number(b.total) || 0) - (Number(a.total) || 0);
+                        return timeB - timeA; // newest default
+                     })
+                     .map(order => {
                       const orderDate = order.timestamp?.toDate ? order.timestamp.toDate() : new Date(order.timestamp || Date.now());
                       
                       // 👉 NEW: दिन गिनने का लॉजिक (पता करें कि उधार कितना पुराना है)
