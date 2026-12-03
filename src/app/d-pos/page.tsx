@@ -11256,7 +11256,7 @@ onChange={handleTitleCaseChange(setCustomerTabSearch)}
             {activeTab === 'staff_mgmt' && currentUser?.role === 'admin' && (
               <div className="flex-1 p-6 h-full overflow-y-auto bg-[#f4f5f7] dark:bg-[#121212]">
                 <div className="max-w-5xl mx-auto">
-                  <StaffManagement staffList={staffList} currentUser={currentUser} />
+                  <StaffManagement currentUser={currentUser} />
                 </div>
               </div>
             )}
