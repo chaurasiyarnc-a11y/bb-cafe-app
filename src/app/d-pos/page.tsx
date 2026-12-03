@@ -6488,10 +6488,9 @@ onChange={handleTitleCaseChange(setSearchQuery)}
                     )}
                   </div>
 
-                {/* CATEGORIES BAR (Fixed Wrap Mode with Icons) */}
+               {/* CATEGORIES BAR (Icons Only) */}
                   <div className="flex flex-wrap gap-1.5 pb-2 shrink-0 max-h-[110px] overflow-y-auto pr-1 content-start">
                     {['Top Items', ...categories].map((cat) => {
-                      // अगर पहले से नाम में स्टार (⭐) जुड़ा है तो उसे हटा दें ताकि डबल न हो
                       const cleanCatName = cat.replace('⭐ ', ''); 
                       const isSelected = selectedCategory === cat || selectedCategory === cleanCatName || selectedCategory === `⭐ ${cleanCatName}`;
                       const count = cleanCatName === 'All' ? products.length : products.filter(p => p.category?.toLowerCase() === cleanCatName.toLowerCase()).length;
@@ -6499,16 +6498,18 @@ onChange={handleTitleCaseChange(setSearchQuery)}
                       return (
                         <button 
                           key={cat}
+                          title={cleanCatName} // 👉 माउस रखने पर केटेगरी का नाम दिखेगा
                           onClick={() => { triggerBeep('tap'); setSelectedCategory(cat === 'Top Items' ? '⭐ Top Items' : cat); }} 
-                          className={`px-2.5 py-1 rounded-lg text-[10px] font-black uppercase tracking-wider border transition-all flex items-center gap-1.5 shadow-sm ${
+                          className={`px-2 py-1.5 rounded-lg flex items-center justify-center gap-1 border transition-all shadow-sm ${
                             isSelected 
-                              ? "bg-orange-600 text-white border-orange-600 shadow-md scale-[1.02]" 
+                              ? "bg-orange-600 text-white border-orange-600 shadow-md scale-[1.05]" 
                               : "bg-white dark:bg-neutral-800 text-neutral-700 dark:text-neutral-300 border-neutral-300 dark:border-neutral-700 hover:bg-orange-50 dark:hover:bg-neutral-700"
                           }`}
                         >
-                          <span className="text-sm">{getCategoryIcon(cleanCatName)}</span>
-                          <span>{cleanCatName}</span>
-                          <span className={`text-[9px] px-1.5 py-0.2 rounded font-mono font-bold ${isSelected ? 'bg-black/30 text-white' : 'bg-neutral-200 dark:bg-neutral-700'}`}>
+                          <span className="text-lg leading-none">{getCategoryIcon(cleanCatName)}</span>
+                          <span className={`text-[9px] px-1 py-0.5 rounded font-mono font-black leading-none ${
+                            isSelected ? 'bg-black/30 text-white' : 'bg-neutral-200 dark:bg-neutral-700 text-neutral-600 dark:text-neutral-400'
+                          }`}>
                             {count}
                           </span>
                         </button>
