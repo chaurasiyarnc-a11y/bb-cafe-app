@@ -8885,6 +8885,18 @@ onChange={handleTitleCaseChange(setUdhariSearchQuery)}
                        className="w-full bg-white dark:bg-neutral-900 border border-neutral-300 dark:border-neutral-700 rounded-xl py-2.5 pl-10 pr-4 text-xs outline-none font-bold" 
                      />
                    </div>
+
+                   {/* 👉 NEW: Sorting Dropdown */}
+                   <select 
+                     value={udhariSortBy} 
+                     onChange={(e) => setUdhariSortBy(e.target.value as any)} 
+                     className="bg-white dark:bg-neutral-900 border border-neutral-300 dark:border-neutral-700 rounded-xl px-3 py-2.5 text-xs font-black outline-none cursor-pointer text-neutral-700 dark:text-neutral-200"
+                   >
+                     <option value="oldest">⏳ सबसे पुराना पहले (Oldest)</option>
+                     <option value="newest">🆕 सबसे नया पहले (Newest)</option>
+                     <option value="amount_high">💰 सबसे बड़ी उधारी (High Amount)</option>
+                   </select>
+
                    <button onClick={fetchDueOrders} disabled={isUdhariLoading} className="bg-neutral-200 dark:bg-neutral-800 text-neutral-800 dark:text-neutral-200 px-4 py-2.5 rounded-xl text-xs font-black uppercase flex items-center gap-1.5 border border-neutral-300 dark:border-neutral-700">
                      {isUdhariLoading ? <Loader2 className="animate-spin" size={14} /> : <SafeRefreshCw size={14} />} Refresh
                    </button>
