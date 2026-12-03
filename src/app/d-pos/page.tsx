@@ -31,6 +31,7 @@ import MenuTab from '@/components/admin/MenuTab';
 import CustomersTab from '@/components/admin/CustomersTab';
 import LoyaltyTab from '@/components/admin/LoyaltyTab';
 import SettingsTab from '@/components/admin/SettingsTab';
+import StaffManagement from '@/components/admin/StaffManagement';
 
 const SafeLock = Lock as any;
 const SafeDatabase = Database as any;
