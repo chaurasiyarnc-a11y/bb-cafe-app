@@ -8866,11 +8866,22 @@ onChange={handleTitleCaseChange(setReceiptSearchQuery)}
                     </h2>
                     <p className="text-xs text-neutral-600 dark:text-neutral-400">सभी ग्राहकों के उधार (Due) बिल यहाँ देखें और भुगतान प्राप्त होने पर जमा (Clear) करें।</p>
                   </div>
-                  <div className="bg-red-500/10 border border-red-500/30 px-4 py-2 rounded-2xl text-right shadow-sm">
-                     <p className="text-[10px] font-black uppercase text-red-600">Total Pending Udhari</p>
-                     <p className="text-xl font-black font-mono text-red-600">
-                       ₹{dueOrders.reduce((acc, o) => acc + Number(o.total || 0), 0)}
-                     </p>
+                 <div className="bg-red-500/10 border border-red-500/30 p-2 rounded-2xl flex items-center gap-4 shadow-sm">
+                     <div className="text-center px-3 border-r border-red-500/30">
+                       <p className="text-[10px] font-black uppercase text-red-600">उधार वाले लोग</p>
+                       <p className="text-xl font-black font-mono text-red-600">
+                         👥 {new Set(dueOrders.map(o => {
+                              const p = String(o.customerPhone || '').replace(/\D/g, '').slice(-10);
+                              return p.length === 10 ? p : (o.customerName || 'Guest');
+                           })).size}
+                       </p>
+                     </div>
+                     <div className="text-right pr-3">
+                       <p className="text-[10px] font-black uppercase text-red-600">Total Pending Udhari</p>
+                       <p className="text-xl font-black font-mono text-red-600">
+                         ₹{dueOrders.reduce((acc, o) => acc + Number(o.total || 0), 0)}
+                       </p>
+                     </div>
                   </div>
                 </div>
 
