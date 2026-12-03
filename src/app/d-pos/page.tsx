@@ -254,8 +254,8 @@ const [tableCount, setTableCount] = useState(6);
   const [editStaffId, setEditStaffId] = useState<string | null>(null);
 
   // स्टाफ लिस्ट लोड करने का इफेक्ट
-  useEffect(() => {
-    if (activeTab === 'settings' && currentUser?.role === 'admin') {
+ useEffect(() => {
+    if ((activeTab === 'settings' || activeTab === 'staff_mgmt') && currentUser?.role === 'admin') {
       const unsub = onSnapshot(collection(db, "cafe_users"), (snap) => {
         setStaffList(snap.docs.map(d => ({ id: d.id, ...d.data() })));
       });
