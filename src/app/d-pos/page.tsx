@@ -8889,17 +8889,18 @@ onChange={handleTitleCaseChange(setReceiptSearchQuery)}
                     </h2>
                     <p className="text-xs text-neutral-600 dark:text-neutral-400">सभी ग्राहकों के उधार (Due) बिल यहाँ देखें और भुगतान प्राप्त होने पर जमा (Clear) करें।</p>
                   </div>
-                 <div className="bg-red-500/10 border border-red-500/30 p-2 rounded-2xl flex items-center gap-4 shadow-sm">
-                     <div className="text-center px-3 border-r border-red-500/30">
-                       <p className="text-[10px] font-black uppercase text-red-600">उधार वाले लोग</p>
+                <div className="bg-red-500/10 border border-red-500/30 p-1.5 rounded-2xl flex items-center gap-3 shadow-sm">
+                     <button 
+                       onClick={() => setIsUdhariCustomersModalOpen(true)}
+                       className="text-center px-4 py-1.5 bg-red-100 dark:bg-red-900/30 hover:bg-red-200 dark:hover:bg-red-900/50 rounded-xl transition-colors border border-red-200 dark:border-red-800/50 cursor-pointer"
+                       title="सभी उधार वालों की लिस्ट देखें"
+                     >
+                       <p className="text-[10px] font-black uppercase text-red-600">उधार वाले लोग (List)</p>
                        <p className="text-xl font-black font-mono text-red-600">
-                         👥 {new Set(dueOrders.map(o => {
-                              const p = String(o.customerPhone || '').replace(/\D/g, '').slice(-10);
-                              return p.length === 10 ? p : (o.customerName || 'Guest');
-                           })).size}
+                         👥 {uniqueUdhariCustomers.length}
                        </p>
-                     </div>
-                     <div className="text-right pr-3">
+                     </button>
+                     <div className="text-right pr-3 pl-2">
                        <p className="text-[10px] font-black uppercase text-red-600">Total Pending Udhari</p>
                        <p className="text-xl font-black font-mono text-red-600">
                          ₹{dueOrders.reduce((acc, o) => acc + Number(o.total || 0), 0)}
