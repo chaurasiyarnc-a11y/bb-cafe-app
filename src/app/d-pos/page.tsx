@@ -1422,6 +1422,7 @@ const [tableCount, setTableCount] = useState(6);
   const [dueOrders, setDueOrders] = useState<any[]>([]);
   const [isUdhariLoading, setIsUdhariLoading] = useState(false);
   const [udhariSearchQuery, setUdhariSearchQuery] = useState('');
+  const [udhariSortBy, setUdhariSortBy] = useState<'oldest' | 'newest' | 'amount_high'>('oldest'); // 👉 डिफ़ॉल्ट 'oldest' सेट किया है ताकि पुरानी उधारी ऊपर दिखे
 
  const fetchDueOrders = async () => {
     setIsUdhariLoading(true);
