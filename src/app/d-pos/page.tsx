@@ -6488,30 +6488,33 @@ onChange={handleTitleCaseChange(setSearchQuery)}
                     )}
                   </div>
 
-                  {/* CATEGORIES BAR */}
-                  <div className="flex flex-wrap gap-1.5 pb-2 shrink-0 max-h-24 overflow-y-auto pr-1">
-                    {['⭐ Top Items', ...categories].map((cat) => {
-                      const isSelected = selectedCategory === cat;
-                      const count = cat === 'All' ? products.length : products.filter(p => p.category?.toLowerCase() === cat.toLowerCase()).length;
+                 {/* CATEGORIES BAR (Single Line Horizontal Scroll with Icons) */}
+                  <div className="flex gap-1.5 pb-2 shrink-0 overflow-x-auto w-full [&::-webkit-scrollbar]:hidden" style={{ scrollbarWidth: 'none' }}>
+                    {['Top Items', ...categories].map((cat) => {
+                      // अगर पहले से नाम में स्टार (⭐) जुड़ा है तो उसे हटा दें ताकि डबल न हो
+                      const cleanCatName = cat.replace('⭐ ', ''); 
+                      const isSelected = selectedCategory === cat || selectedCategory === cleanCatName || selectedCategory === `⭐ ${cleanCatName}`;
+                      const count = cleanCatName === 'All' ? products.length : products.filter(p => p.category?.toLowerCase() === cleanCatName.toLowerCase()).length;
+                      
                       return (
                         <button 
                           key={cat}
-                          onClick={() => { triggerBeep('tap'); setSelectedCategory(cat); }} 
-                          className={`px-2.5 py-1 rounded-lg text-[10px] font-black uppercase tracking-wider border transition-all flex items-center gap-1.5 shadow-sm ${
+                          onClick={() => { triggerBeep('tap'); setSelectedCategory(cat === 'Top Items' ? '⭐ Top Items' : cat); }} 
+                          className={`px-3 py-1.5 rounded-lg text-[10px] font-black uppercase tracking-wider border transition-all flex items-center gap-1.5 shadow-sm whitespace-nowrap shrink-0 ${
                             isSelected 
-                              ? "bg-orange-600 text-white border-orange-600 shadow-md scale-[1.02]" 
-                              : "bg-neutral-200 dark:bg-neutral-800 text-neutral-800 dark:text-neutral-200 border-neutral-300 dark:border-neutral-700"
+                              ? "bg-orange-600 text-white border-orange-600 shadow-md" 
+                              : "bg-white dark:bg-neutral-800 text-neutral-700 dark:text-neutral-300 border-neutral-300 dark:border-neutral-700 hover:bg-orange-50 dark:hover:bg-neutral-700"
                           }`}
                         >
-                          <span>{cat}</span>
-                          <span className={`text-[9px] px-1.5 py-0.2 rounded font-mono font-bold ${isSelected ? 'bg-black/30 text-white' : 'bg-neutral-300 dark:bg-neutral-700'}`}>
+                          <span className="text-sm">{getCategoryIcon(cleanCatName)}</span>
+                          <span>{cleanCatName}</span>
+                          <span className={`text-[9px] px-1.5 py-0.5 rounded-full font-mono font-bold ${isSelected ? 'bg-black/30 text-white' : 'bg-neutral-200 dark:bg-neutral-700'}`}>
                             {count}
                           </span>
                         </button>
                       );
                     })}
                   </div>
-
                   {/* PRODUCTS GRID (100% Guaranteed Name & Price Display with Fixed 82px Image Height) */}
                   {loading ? (
                     <div className="flex items-center justify-center flex-1"><Loader2 className="animate-spin text-orange-500" size={32} /></div>
