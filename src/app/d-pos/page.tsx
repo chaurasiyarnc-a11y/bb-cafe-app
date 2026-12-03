@@ -134,7 +134,23 @@ const PROMO_COUPONS: { [code: string]: { type: 'percent' | 'flat', value: number
 };
 
 let globalAudioCtx: AudioContext | null = null;
-
+// 👉 NEW: स्मार्ट केटेगरी आइकन (नाम के हिसाब से अपने आप फोटो आ जाएगा)
+const getCategoryIcon = (catName: string) => {
+  const c = (catName || '').toLowerCase();
+  if (c.includes('top items')) return '⭐';
+  if (c === 'all') return '🍽️';
+  if (c.includes('pizza')) return '🍕';
+  if (c.includes('burger') || c.includes('fast food') || c.includes('sandwich')) return '🍔';
+  if (c.includes('chinese') || c.includes('momo') || c.includes('noodle') || c.includes('rice') || c.includes('manchurian')) return '🍜';
+  if (c.includes('south')) return '🍛';
+  if (c.includes('thali')) return '🍱';
+  if (c.includes('paneer') || c.includes('veg')) return '🍲';
+  if (c.includes('bread') || c.includes('roti') || c.includes('paratha') || c.includes('naan')) return '🫓';
+  if (c.includes('shake') || c.includes('drink') || c.includes('beverage') || c.includes('cool') || c.includes('lassi')) return '🥤';
+  if (c.includes('sweet') || c.includes('dessert')) return '🍨';
+  if (c.includes('tea') || c.includes('coffee') || c.includes('chai')) return '☕';
+  return '🏷️';
+};
 const getCategoryBaseCode = (catName: string): number => {
   const c = (catName || '').trim().toLowerCase();
   if (c.includes('burger')) return 1;
