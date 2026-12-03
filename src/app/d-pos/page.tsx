@@ -1422,7 +1422,30 @@ const [tableCount, setTableCount] = useState(6);
   const [dueOrders, setDueOrders] = useState<any[]>([]);
   const [isUdhariLoading, setIsUdhariLoading] = useState(false);
   const [udhariSearchQuery, setUdhariSearchQuery] = useState('');
-  const [udhariSortBy, setUdhariSortBy] = useState<'oldest' | 'newest' | 'amount_high'>('oldest'); // 👉 डिफ़ॉल्ट 'oldest' सेट किया है ताकि पुरानी उधारी ऊपर दिखे
+  const [udhariSortBy, setUdhariSortBy] = useState<'oldest' | 'newest' | 'amount_high'>('oldest');
+  const [isUdhariCustomersModalOpen, setIsUdhariCustomersModalOpen] = useState(false); // 👉 NEW: Popup State
+
+  // 👉 NEW: Unique Udhari Customers List (ताकि एक ग्राहक का कुल उधार एक साथ दिखे)
+  const uniqueUdhariCustomers = useMemo(() => {
+    const map = new Map();
+    dueOrders.forEach(o => {
+      const phone = String(o.customerPhone || '').replace(/\D/g, '').slice(-10);
+      const key = phone.length === 10 ? phone : (o.customerName || 'Guest');
+      if (!map.has(key)) {
+        map.set(key, {
+          name: o.customerName || 'Guest',
+          phone: phone.length === 10 ? phone : '',
+          totalDue: 0,
+          billCount: 0
+        });
+      }
+      const cust = map.get(key);
+      cust.totalDue += Number(o.total || 0);
+      cust.billCount += 1;
+    });
+    // जिसकी उधारी सबसे ज्यादा है, वो सबसे ऊपर दिखेगा
+    return Array.from(map.values()).sort((a, b) => b.totalDue - a.totalDue);
+  }, [dueOrders]);
 
  const fetchDueOrders = async () => {
     setIsUdhariLoading(true);
