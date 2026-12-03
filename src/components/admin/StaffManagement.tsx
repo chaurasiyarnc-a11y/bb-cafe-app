@@ -141,8 +141,7 @@ export default function StaffManagement({ currentUser }: { currentUser: any }) {
           }
         });
 
-        const netPayable = Math.max(0, earnedSalary - totalAdvance);
-
+        const netPayable = earnedSalary - totalAdvance;
         return { ...emp, baseSalary, presentDays, earnedSalary, totalAdvance, netPayable, isSettled };
       });
 
