@@ -191,7 +191,7 @@ export default function BbCafeDesktopPos() {
       console.error("Config sync failed", e);
     }
   };
-const [activeTab, setActiveTab] = useState<'dashboard' | 'billing' | 'settlement' | 'inventory' | 'receipts' | 'settings' | 'orders' | 'tables' | 'reports' | 'expenses' | 'udhari' | 'customers' | 'admin_portal'>('billing');
+const [activeTab, setActiveTab] = useState<'dashboard' | 'billing' | 'settlement' | 'inventory' | 'receipts' | 'settings' | 'orders' | 'tables' | 'reports' | 'expenses' | 'udhari' | 'customers' | 'admin_portal' | 'staff_mgmt'>('billing');
   const [gstEnabled, setGstEnabled] = useState(false);
   const [gstRate, setGstRate] = useState(5);
   // 👉 NEW: Cash Tendered Calculator On/Off
