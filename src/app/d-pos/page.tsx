@@ -187,6 +187,12 @@ export default function BbCafeDesktopPos() {
   const [currentUser, setCurrentUser] = useState<any>(null);
   const [pinInput, setPinInput] = useState('');
   const [globalCategoryOrder, setGlobalCategoryOrder] = useState<string[] | null>(null);
+  const [categoryImages, setCategoryImages] = useState<Record<string, string>>(() => {
+    if (typeof window !== 'undefined') {
+      try { return JSON.parse(localStorage.getItem("bb_pos_category_images") || "{}"); } catch(e){}
+    }
+    return {};
+  });
   const [terminalId] = useState<string>(() => {
     if (typeof window === 'undefined') return 'PC-1';
     let id = localStorage.getItem('bb_pos_terminal_id');
