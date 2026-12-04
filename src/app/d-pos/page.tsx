@@ -12248,12 +12248,27 @@ onChange={e => handleTitleCaseInput(e, (val) => {
               {/* Reorder Section */}
               <div className="space-y-2">
                 <p className="text-[10px] font-black uppercase text-neutral-500">Reorder Categories (Left / Right)</p>
-                <div className="flex flex-wrap gap-2 max-h-40 overflow-y-auto p-2 bg-neutral-100 dark:bg-neutral-950 rounded-xl border border-neutral-200 dark:border-neutral-800">
+               <div className="flex flex-col gap-2 max-h-[250px] overflow-y-auto p-2 bg-neutral-100 dark:bg-neutral-950 rounded-xl border border-neutral-200 dark:border-neutral-800">
                   {categories.filter(c => c !== 'All' && c !== '⭐ Top Items').map((cat, idx, arr) => (
-                    <div key={cat} className="flex items-center gap-1 bg-white dark:bg-neutral-800 p-1.5 rounded-lg border border-neutral-300 dark:border-neutral-700 shadow-sm">
-                      <button onClick={() => handleMoveCategory(cat, 'left')} disabled={idx === 0} className="p-1 text-neutral-500 hover:text-orange-600 disabled:opacity-30"><SafeChevronLeft size={14} /></button>
-                      <span className="text-xs font-bold px-1">{cat}</span>
-                      <button onClick={() => handleMoveCategory(cat, 'right')} disabled={idx === arr.length - 1} className="p-1 text-neutral-500 hover:text-orange-600 disabled:opacity-30"><SafeChevronRight size={14} /></button>
+                    <div key={cat} className="flex flex-col gap-1.5 bg-white dark:bg-neutral-800 p-2 rounded-lg border border-neutral-300 dark:border-neutral-700 shadow-sm">
+                      <div className="flex justify-between items-center">
+                        <span className="text-xs font-black text-orange-600">{cat}</span>
+                        <div className="flex gap-1 bg-neutral-100 dark:bg-neutral-900 rounded p-0.5">
+                          <button onClick={() => handleMoveCategory(cat, 'left')} disabled={idx === 0} className="p-1 text-neutral-500 hover:text-orange-600 disabled:opacity-30"><SafeChevronLeft size={14} /></button>
+                          <button onClick={() => handleMoveCategory(cat, 'right')} disabled={idx === arr.length - 1} className="p-1 text-neutral-500 hover:text-orange-600 disabled:opacity-30"><SafeChevronRight size={14} /></button>
+                        </div>
+                      </div>
+                      <input 
+                        type="text" 
+                        placeholder="अपनी Custom Image का Link (URL) यहाँ डालें..." 
+                        value={categoryImages[cat] || ''}
+                        onChange={(e) => {
+                          const newImgs = { ...categoryImages, [cat]: e.target.value };
+                          setCategoryImages(newImgs);
+                          updateGlobalPosConfig({ categoryImages: newImgs });
+                        }}
+                        className="w-full bg-neutral-50 dark:bg-neutral-900 border border-neutral-200 dark:border-neutral-700 rounded px-2 py-1.5 text-[10px] outline-none font-mono"
+                      />
                     </div>
                   ))}
                 </div>
