@@ -2666,6 +2666,10 @@ const toTitleCase = (val: string) =>
           setGlobalCategoryOrder(d.categoryOrder);
           localStorage.setItem("bb_pos_category_order", JSON.stringify(d.categoryOrder));
         }
+        if (d.categoryImages) {
+          setCategoryImages(d.categoryImages);
+          localStorage.setItem("bb_pos_category_images", JSON.stringify(d.categoryImages));
+        }
         if (Array.isArray(d.rawCategories) && d.rawCategories.length > 0) {
           setRawCategoriesList(d.rawCategories);
           localStorage.setItem("bb_pos_raw_categories", JSON.stringify(d.rawCategories));
