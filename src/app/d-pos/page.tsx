@@ -4346,21 +4346,24 @@ const handleFinalCheckoutAndPrintBill = async () => {
                prevVisits = Number(data.totalVisits) || 0;
              }
 
-            const foodSubtotal = Number(orderToSettle.subtotal) || 0;
-             const newSpent = prevSpent + foodSubtotal;
-             const earned = Math.floor(newSpent / 100) - Math.floor(prevSpent / 100);
-             const remainingPts = prevPoints + earned;
+            // --- इस हिस्से को बदलें ---
+const foodSubtotal = Number(orderToSettle.subtotal) || 0; // पॉइंट्स के लिए केवल फूड वैल्यू
+const actualBillTotal = Number(orderToSettle.total) || 0; // बिल की पूरी राशि (प्रिंट के लिए)
 
-             await setDoc(userRef, {
-               name: orderToSettle.customerName || "Walk-in Guest",
-               phone: cleanPhone,
-               points: remainingPts,
-               totalSpent: newSpent,
-               totalVisits: prevVisits + 1,
-               lastBillNumber: orderToSettle.billNumber,
-               lastBillAmount: finalTotal,
-               lastActive: new Date().toISOString()
-             }, { merge: true });
+const newSpent = prevSpent + foodSubtotal; 
+const earned = Math.floor(newSpent / 100) - Math.floor(prevSpent / 100);
+const remainingPts = prevPoints + earned;
+
+await setDoc(userRef, {
+  name: orderToSettle.customerName || "Walk-in Guest",
+  phone: cleanPhone,
+  points: remainingPts,
+  totalSpent: newSpent,
+  totalVisits: prevVisits + 1,
+  lastBillNumber: orderToSettle.billNumber,
+  lastBillAmount: actualBillTotal, // ✅ यहाँ अब 'actualBillTotal' उपयोग होगा
+  lastActive: new Date().toISOString()
+}, { merge: true });
 
              updatePayload.pointsEarned = earned;
              updatePayload.remainingPoints = remainingPts;
