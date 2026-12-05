@@ -4346,8 +4346,8 @@ const handleFinalCheckoutAndPrintBill = async () => {
                prevVisits = Number(data.totalVisits) || 0;
              }
 
-             const finalTotal = Number(orderToSettle.total) || 0;
-             const newSpent = prevSpent + finalTotal;
+            const foodSubtotal = Number(orderToSettle.subtotal) || 0;
+             const newSpent = prevSpent + foodSubtotal;
              const earned = Math.floor(newSpent / 100) - Math.floor(prevSpent / 100);
              const remainingPts = prevPoints + earned;
 
