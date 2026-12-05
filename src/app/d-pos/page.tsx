@@ -3942,7 +3942,7 @@ const handleFinalCheckoutAndPrintBill = async () => {
     const cleanPhone = getSanitizedPhone(customerPhone);
     
   // 👉 FIX 2: 10 अंकों का नंबर होने पर ही पॉइंट्स दें
-    let earned = cleanPhone.length === 10 ? Math.floor(finalTotal / 100) : 0;
+   let earned = cleanPhone.length === 10 ? Math.floor(subtotal / 100) : 0;
     const redeemed = isRedeemingPoints ? pointsToRedeem : 0;
 
     try {
