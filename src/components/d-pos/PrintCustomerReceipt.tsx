@@ -11,88 +11,101 @@ export default function PrintCustomerReceipt({
 
   const orderDate = orderObj.timestamp?.toDate ? orderObj.timestamp.toDate() : new Date();
   const balancePts = Number(orderObj.remainingPoints ?? 0);
+  let upiId = (orderObj.upiId || 'Q991347275@ybl').trim();
 
   return (
     <>
       <style>{`
-        @media print { @page { margin: 0; } body { margin: 0; } }
-        .receipt-container { line-height: 1.1; font-family: Arial, sans-serif; font-size: 11px; }
+        @media print { 
+          @page { margin: 0; } 
+          body { margin: 0; padding: 0; } 
+        }
+        .receipt-container { 
+          line-height: 1.1; 
+          font-family: 'Arial', sans-serif; 
+          color: #000;
+        }
       `}</style>
 
-      <div className="receipt-container w-[68mm] mx-auto p-1 text-black bg-white">
+      <div className="receipt-container w-[68mm] mx-auto p-1 bg-white">
         
-        {/* 1. Header: Name & Token on Same Line (Saves 3 lines) */}
-        <div className="flex justify-between items-start border-b border-black pb-0.5 mb-0.5">
-          <div className="text-left">
-            <h1 className="text-[14px] font-black leading-none">{storeName}</h1>
+        {/* 1. कॉम्पैक्ट हेडर + टोकन (एक ही लाइन में) */}
+        <div className="flex justify-between items-center border-b-2 border-black pb-1 mb-1">
+          <div className="flex-1">
+            <h1 className="text-[15px] font-black leading-none uppercase">{storeName}</h1>
             <p className="text-[9px] font-bold">{storeAddress} | {storePhone}</p>
           </div>
-          <div className="text-right border border-black px-1">
-            <p className="text-[8px] m-0 leading-none">TOKEN</p>
-            <p className="text-[18px] font-black leading-none">#{orderObj.tokenNumber || '01'}</p>
+          <div className="text-right border-2 border-black px-1 py-0.5 bg-white">
+            <p className="text-[8px] font-black leading-none m-0">TOKEN</p>
+            <p className="text-[22px] font-black leading-none">#{orderObj.tokenNumber || '01'}</p>
           </div>
         </div>
 
-        {/* 2. Order Info: Merged into 2 rows (Saves 3 lines) */}
-        <div className="grid grid-cols-2 gap-x-2 border-b border-dotted border-black pb-0.5 mb-0.5 font-bold text-[10px]">
+        {/* 2. आर्डर डिटेल्स (दो कॉलम में ताकि जगह बचे) */}
+        <div className="grid grid-cols-2 text-[10px] font-bold border-b border-dotted border-black pb-1 mb-1">
           <div>Inv: #{orderObj.billNumber || 5001}</div>
           <div className="text-right">{orderDate.toLocaleDateString()} {orderDate.toLocaleTimeString([], {hour: '2-digit', minute:'2-digit'})}</div>
           <div className="uppercase">Type: {orderObj.fulfillmentType || 'Counter'}</div>
-          <div className="text-right uppercase">Table: {orderObj.tableNumber || 'NA'}</div>
+          {orderObj.tableNumber && <div className="text-right font-black uppercase">Table: {orderObj.tableNumber}</div>}
         </div>
 
-        {/* 3. Items List: Tightened (Saves space per item) */}
-        <div className="border-b border-black mb-0.5">
-          <div className="flex font-black text-[9px] uppercase border-b border-dotted border-black">
+        {/* 3. आइटम्स (टाइट स्पेसिंग) */}
+        <div className="border-b border-black mb-1">
+          <div className="flex font-black text-[9px] uppercase border-b border-dotted border-black pb-0.5">
             <div className="flex-1">ITEM</div>
             <div className="w-8 text-center">QTY</div>
             <div className="w-12 text-right">AMT</div>
           </div>
           {orderObj.items?.map((item: any, idx: number) => (
-            <div key={idx} className="flex font-bold py-0.5 leading-tight">
-              <div className="flex-1">{item.name}</div>
+            <div key={idx} className="flex font-bold py-0.5 text-[11px]">
+              <div className="flex-1 leading-tight">{item.name}</div>
               <div className="w-8 text-center">{item.quantity}</div>
               <div className="w-12 text-right">₹{item.price * item.quantity}</div>
             </div>
           ))}
         </div>
 
-        {/* 4. Billing: Removed extra gaps (Saves 2 lines) */}
-        <div className="font-bold space-y-0 text-[11px]">
+        {/* 4. बिल टोटल (बिना गैप के) */}
+        <div className="font-bold text-[11px] space-y-0.5">
           <div className="flex justify-between">
             <span>SUBTOTAL:</span>
             <span>₹{orderObj.subtotal || orderObj.total}</span>
           </div>
-          {/* Extras and Discounts (Only shows if they exist) */}
+          
+          {/* टैक्स/डिस्काउंट एक ही लाइन में */}
           {(Number(orderObj.gstAmount) > 0 || Number(orderObj.discountAmount) > 0) && (
-             <div className="flex justify-between text-[10px] italic">
-               <span>Tax/Disc/Extra:</span>
-               <span>₹{ (Number(orderObj.gstAmount)||0) - (Number(orderObj.discountAmount)||0) }</span>
-             </div>
+            <div className="flex justify-between text-[10px] italic">
+              <span>Tax/Discount/Extras:</span>
+              <span>₹{(Number(orderObj.gstAmount)||0) - (Number(orderObj.discountAmount)||0)}</span>
+            </div>
           )}
-          <div className="flex justify-between text-[14px] font-black border-t border-black mt-0.5 pt-0.5">
-            <span>GRAND TOTAL:</span>
+
+          <div className="flex justify-between text-[16px] font-black border-t-2 border-black pt-0.5 mt-0.5">
+            <span>TOTAL:</span>
             <span>₹{orderObj.total}</span>
           </div>
-          <p className="text-[10px] text-right font-black uppercase">Mode: {orderObj.paymentMethod || 'CASH'}</p>
+          <div className="flex justify-between text-[10px] font-black uppercase">
+            <span>Mode: {orderObj.paymentMethod || 'CASH'}</span>
+            {balancePts > 0 && <span>Pts: {balancePts}</span>}
+          </div>
         </div>
 
-        {/* 5. Loyalty & QR: Integrated and Shrunk */}
-        <div className="flex items-center justify-between mt-1 pt-0.5 border-t border-dotted border-black">
-           {orderObj.offlineQrUrl ? (
-             <div className="flex items-center gap-1">
-               <img src={orderObj.offlineQrUrl} className="w-16 h-16 border border-black" alt="QR" />
-               <div className="text-[8px] font-bold leading-tight">SCAN<br/>TO<br/>PAY</div>
-             </div>
-           ) : <div className="text-[9px] font-bold italic">Thank You!</div>}
+        {/* 5. बड़ा QR कोड (जैसा आपको चाहिए था) */}
+        {orderObj.offlineQrUrl && (
+          <div className="mt-2 text-center border-t border-dotted border-black pt-2">
+            <p className="text-[11px] font-black mb-1 uppercase tracking-tight">Scan to Pay ₹{orderObj.total}</p>
+            <div className="inline-block border-2 border-black p-1 bg-white">
+              <img src={orderObj.offlineQrUrl} alt="QR" className="w-36 h-36 block mx-auto" />
+            </div>
+            <p className="text-[9px] font-mono mt-1 font-bold">{upiId}</p>
+          </div>
+        )}
 
-           <div className="text-right">
-             {balancePts > 0 && <p className="text-[9px] font-black border-b border-black">Pts: {balancePts}</p>}
-             <p className="text-[10px] font-black mt-1">BUM BUM CAFE</p>
-             <p className="text-[8px]">bb-cafe-app.vercel.app</p>
-           </div>
+        {/* 6. छोटा फुटर */}
+        <div className="text-center mt-2 border-t border-black pt-1">
+          <p className="text-[11px] font-black">❤ Thank You, Visit Again ❤</p>
+          <p className="text-[8px] italic opacity-80">bb-cafe-app.vercel.app</p>
         </div>
-
       </div>
     </>
   );
