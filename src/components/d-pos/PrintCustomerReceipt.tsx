@@ -29,7 +29,7 @@ export default function PrintCustomerReceipt({
 
       <div className="receipt-container w-[68mm] mx-auto p-1 bg-white">
         
-        {/* 1. कॉम्पैक्ट हेडर + टोकन (एक ही लाइन में) */}
+        {/* 1. हेडर + टोकन (Side-by-side) */}
         <div className="flex justify-between items-center border-b-2 border-black pb-1 mb-1">
           <div className="flex-1">
             <h1 className="text-[15px] font-black leading-none uppercase">{storeName}</h1>
@@ -41,15 +41,21 @@ export default function PrintCustomerReceipt({
           </div>
         </div>
 
-        {/* 2. आर्डर डिटेल्स (दो कॉलम में ताकि जगह बचे) */}
-        <div className="grid grid-cols-2 text-[10px] font-bold border-b border-dotted border-black pb-1 mb-1">
+        {/* 2. आर्डर डिटेल्स (Merged Rows) */}
+        <div className="grid grid-cols-2 text-[10px] font-bold border-b border-dotted border-black pb-0.5 mb-1">
           <div>Inv: #{orderObj.billNumber || 5001}</div>
           <div className="text-right">{orderDate.toLocaleDateString()} {orderDate.toLocaleTimeString([], {hour: '2-digit', minute:'2-digit'})}</div>
           <div className="uppercase">Type: {orderObj.fulfillmentType || 'Counter'}</div>
-          {orderObj.tableNumber && <div className="text-right font-black uppercase">Table: {orderObj.tableNumber}</div>}
+          <div className="text-right uppercase">Tbl: {orderObj.tableNumber || 'NA'}</div>
         </div>
 
-        {/* 3. आइटम्स (टाइट स्पेसिंग) */}
+        {/* 3. कस्टमर डिटेल्स (नया सेक्शन - एक ही लाइन में) */}
+        <div className="text-[10px] font-bold border-b border-dotted border-black pb-0.5 mb-1">
+          <span className="uppercase">Cust: {orderObj.customerName || 'Walk-in'}</span>
+          {orderObj.customerPhone && <span className="ml-2">| Mob: {orderObj.customerPhone}</span>}
+        </div>
+
+        {/* 4. आइटम्स लिस्ट */}
         <div className="border-b border-black mb-1">
           <div className="flex font-black text-[9px] uppercase border-b border-dotted border-black pb-0.5">
             <div className="flex-1">ITEM</div>
@@ -65,17 +71,16 @@ export default function PrintCustomerReceipt({
           ))}
         </div>
 
-        {/* 4. बिल टोटल (बिना गैप के) */}
+        {/* 5. बिल टोटल */}
         <div className="font-bold text-[11px] space-y-0.5">
           <div className="flex justify-between">
             <span>SUBTOTAL:</span>
             <span>₹{orderObj.subtotal || orderObj.total}</span>
           </div>
           
-          {/* टैक्स/डिस्काउंट एक ही लाइन में */}
           {(Number(orderObj.gstAmount) > 0 || Number(orderObj.discountAmount) > 0) && (
             <div className="flex justify-between text-[10px] italic">
-              <span>Tax/Discount/Extras:</span>
+              <span>Tax/Disc/Extra:</span>
               <span>₹{(Number(orderObj.gstAmount)||0) - (Number(orderObj.discountAmount)||0)}</span>
             </div>
           )}
@@ -90,21 +95,21 @@ export default function PrintCustomerReceipt({
           </div>
         </div>
 
-        {/* 5. बड़ा QR कोड (जैसा आपको चाहिए था) */}
+        {/* 6. बड़ा QR कोड */}
         {orderObj.offlineQrUrl && (
           <div className="mt-2 text-center border-t border-dotted border-black pt-2">
             <p className="text-[11px] font-black mb-1 uppercase tracking-tight">Scan to Pay ₹{orderObj.total}</p>
             <div className="inline-block border-2 border-black p-1 bg-white">
               <img src={orderObj.offlineQrUrl} alt="QR" className="w-36 h-36 block mx-auto" />
             </div>
-            <p className="text-[9px] font-mono mt-1 font-bold">{upiId}</p>
+            <p className="text-[9px] font-mono mt-1 font-bold">UPI: {upiId}</p>
           </div>
         )}
 
-        {/* 6. छोटा फुटर */}
+        {/* 7. छोटा फुटर */}
         <div className="text-center mt-2 border-t border-black pt-1">
-          <p className="text-[11px] font-black">❤ Thank You, Visit Again ❤</p>
-          <p className="text-[8px] italic opacity-80">bb-cafe-app.vercel.app</p>
+          <p className="text-[11px] font-black leading-none">❤ Thank You, Visit Again ❤</p>
+          <p className="text-[8px] italic mt-1">bb-cafe-app.vercel.app</p>
         </div>
       </div>
     </>
