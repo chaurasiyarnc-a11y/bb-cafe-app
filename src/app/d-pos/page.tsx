@@ -2767,9 +2767,15 @@ const toTitleCase = (val: string) =>
       }
     });
 
-    const unsubCounters = onSnapshot(doc(db, "settings", "counters"), (snap) => {
+   const unsubCounters = onSnapshot(doc(db, "settings", "counters"), (snap) => {
       if (snap.exists() && snap.data().lastBillNumber !== undefined) {
-        setManualInvoiceCounterInput(String(Number(snap.data().lastBillNumber) + 1));
+        const serverLast = Number(snap.data().lastBillNumber) || 199;
+        const localLast = Number(localStorage.getItem("bb_pos_local_bill_counter_pc") || "0");
+        const hasOfflineQueue = JSON.parse(localStorage.getItem("bb_pos_offline_orders_queue") || "[]").length > 0;
+        const effectiveLast = hasOfflineQueue ? Math.max(serverLast, localLast) : serverLast;
+
+        localStorage.setItem("bb_pos_local_bill_counter_pc", String(effectiveLast));
+        setManualInvoiceCounterInput(String(effectiveLast + 1));
       }
     });
 
