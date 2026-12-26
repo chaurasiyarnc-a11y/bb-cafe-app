@@ -3617,81 +3617,118 @@ try {
       }
 
       const iframe = document.createElement('iframe');
-      iframe.style.position = 'fixed'; 
-      iframe.style.right = '0'; 
-      iframe.style.bottom = '0'; 
-      iframe.style.width = '0'; 
-      iframe.style.height = '0'; 
+      iframe.style.position = 'fixed';
+      iframe.style.left = '-10000px';
+      iframe.style.top = '0';
+      iframe.style.width = '80mm';
+      iframe.style.height = '300mm';
       iframe.style.border = 'none';
+      iframe.style.visibility = 'hidden';
       document.body.appendChild(iframe);
 
       const printDocument = iframe.contentWindow?.document;
-      if (!printDocument) { toast.error("प्रिंटिंग फ्रेम लोड नहीं हो पाया!"); return resolve(); }
+      if (!printDocument) {
+        document.body.removeChild(iframe);
+        toast.error("प्रिंटिंग फ्रेम लोड नहीं हो पाया!");
+        return resolve();
+      }
 
-      printDocument.write('<!DOCTYPE html><html><head><title>Print Receipt</title>');
+      let cssString = '';
+      try {
+        for (let i = 0; i < document.styleSheets.length; i++) {
+          const sheet = document.styleSheets[i];
+          try {
+            const rules = sheet.cssRules || sheet.rules;
+            if (rules) {
+              for (let j = 0; j < rules.length; j++) {
+                cssString += rules[j].cssText + '\n';
+              }
+            }
+          } catch (e) { /* Ignore cross-origin sheets */ }
+        }
+      } catch (e) {}
+
+      printDocument.open();
+      printDocument.write('<!DOCTYPE html><html class=""><head><title>Print Receipt</title>');
+      printDocument.write(`<style>${cssString}</style>`);
+      // ⚠️ Thermal Print CSS सबसे आखिर में रखें ताकि Tailwind या Dark Mode इसे बदल न सके!
       printDocument.write(`
         <style>
           @page { size: 80mm auto; margin: 0mm !important; }
           * { font-family: Verdana, Geneva, Tahoma, sans-serif !important; box-sizing: border-box; }
-          html, body { margin: 0 !important; padding: 0 !important; width: 80mm !important; background: #ffffff !important; color: #000000 !important; }
-          #print-root { width: 68mm !important; max-width: 68mm !important; margin-left: 2mm !important; padding-right: 2mm !important; }
+          html, body {
+            margin: 0 !important;
+            padding: 0 !important;
+            width: 80mm !important;
+            min-width: 80mm !important;
+            background: #ffffff !important;
+            color: #000000 !important;
+            -webkit-print-color-adjust: exact !important;
+            print-color-adjust: exact !important;
+          }
+          #print-root {
+            width: 68mm !important;
+            max-width: 68mm !important;
+            margin-left: 2mm !important;
+            padding-right: 2mm !important;
+            background: #ffffff !important;
+            color: #000000 !important;
+          }
           img { display: block !important; margin: 0 auto !important; max-width: 100% !important; }
         </style>
       `);
-      
-      let cssString = '';
-      try {
-        for (let i = 0; i < document.styleSheets.length; i++) {
-          const rules = document.styleSheets[i].cssRules || document.styleSheets[i].rules;
-          if (rules) {
-            for (let j = 0; j < rules.length; j++) {
-              cssString += rules[j].cssText + '\n';
-            }
-          }
-        }
-      } catch (e) { /* Ignore CORS errors */ }
-      
-      printDocument.write(`<style>${cssString}</style>`);
-      Array.from(document.querySelectorAll('style')).forEach((styleTag) => {
-        printDocument.write(styleTag.outerHTML);
-      });
-      
       printDocument.write('</head><body><div id="print-root"></div></body></html>');
       printDocument.close();
 
       const container = printDocument.getElementById('print-root');
       if (container) {
         const root = createRoot(container);
-        if (isKot) { 
-          root.render(<PrintKitchenKot orderObj={orderObj} />); 
-        } else { 
-          root.render(<PrintCustomerReceipt orderObj={orderObj} currentUser={currentUser} storeName={storeNameConfig} storeAddress={storeAddressConfig} storePhone={storePhoneConfig} />); 
+        if (isKot) {
+          root.render(<PrintKitchenKot orderObj={orderObj} />);
+        } else {
+          root.render(
+            <PrintCustomerReceipt
+              orderObj={orderObj}
+              currentUser={currentUser}
+              storeName={storeNameConfig}
+              storeAddress={storeAddressConfig}
+              storePhone={storePhoneConfig}
+            />
+          );
         }
 
-        // 🔥 OFFLINE FIX: इमेजेज का इंतज़ार करने के बजाय, सीधे एक छोटे डिले (Delay) के बाद प्रिंट ट्रिगर कर दें।
-        // अगर नेट है तो 800ms इंतज़ार करेगा, अगर ऑफ़लाइन है तो सिर्फ 500ms में प्रिंट कर देगा, जिससे ये कभी अटकेगा नहीं।
-        setTimeout(() => {
+        let cleanedUp = false;
+        const cleanupAndResolve = () => {
+          if (cleanedUp) return;
+          cleanedUp = true;
           try {
-            iframe.contentWindow?.focus(); 
-            iframe.contentWindow?.print();
-          } catch(err) {
+            if (document.body.contains(iframe)) {
+              root.unmount();
+              document.body.removeChild(iframe);
+            }
+          } catch (e) {}
+          resolve();
+        };
+
+        // React को DOM और ऑफलाइन QR कोड रेंडर करने के लिए 400ms दें
+        setTimeout(() => {
+          const win = iframe.contentWindow;
+          if (!win) return cleanupAndResolve();
+
+          win.onafterprint = () => cleanupAndResolve();
+          try {
+            win.focus();
+            win.print();
+          } catch (err) {
             console.error("Print call failed", err);
           }
-          
-          setTimeout(() => {
-            if (document.body.contains(iframe)) { 
-              root.unmount(); 
-              document.body.removeChild(iframe); 
-            }
-            resolve();
-          }, 1000);
-        }, navigator.onLine ? 800 : 500); 
-
+          // print() बंद होने के बाद सेफ्टी क्लीनअप (अगर browser onafterprint न चलाए)
+          setTimeout(cleanupAndResolve, 2500);
+        }, 400);
       } else {
-        document.body.removeChild(iframe); 
+        document.body.removeChild(iframe);
         resolve();
-      }
-    });
+      }    });
   };
  // Running Table Order: Multi-User Safe Transaction Merge & KOT Delta
   const handleSaveTableOrderKotOnly = async () => {
