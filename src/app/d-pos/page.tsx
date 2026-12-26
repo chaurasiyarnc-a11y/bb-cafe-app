@@ -2403,23 +2403,62 @@ const toTitleCase = (val: string) =>
     let orderCount = 0; let expenseCount = 0; let custCount = 0; let updateCount = 0;
 
     try {
-      // 1. New Orders Sync
+     // 1. New Orders Sync (Idempotent setDoc + Counter Sync ताकि कभी Overlap न हो)
       const offlineOrdersStr = localStorage.getItem("bb_pos_offline_orders_queue");
       if (offlineOrdersStr) {
         let queue = JSON.parse(offlineOrdersStr);
         let remainingQueue = [...queue];
+        let maxSyncedBill = 0;
+
         if (queue.length > 0) {
           for (const ord of queue) {
-            const { id, offlineQrUrl, ...cleanOrd } = ord; 
-            await addDoc(collection(db, "orders"), {
+            const { id, offlineQrUrl, isOfflinePending, generatedOffline, ...cleanOrd } = ord;
+            const docId = ord.clientOrderId || (id && !String(id).startsWith('offline_') ? id : `OFFSYNC_${ord.billNumber}_${Date.now()}`);
+
+            await setDoc(doc(db, "orders", docId), {
               ...cleanOrd,
+              clientOrderId: docId,
               timestamp: ord.timestamp ? new Date(ord.timestamp) : new Date()
-            });
+            }, { merge: true });
+
+            const numBill = Number(ord.billNumber);
+            if (!isNaN(numBill) && numBill > maxSyncedBill) maxSyncedBill = numBill;
+
             orderCount++;
-            remainingQueue = remainingQueue.filter((o: any) => o.billNumber !== ord.billNumber);
+            remainingQueue = remainingQueue.filter((o: any) =>
+              (o.clientOrderId ? o.clientOrderId !== ord.clientOrderId : o.billNumber !== ord.billNumber)
+            );
             localStorage.setItem("bb_pos_offline_orders_queue", JSON.stringify(remainingQueue));
           }
           if (remainingQueue.length === 0) localStorage.removeItem("bb_pos_offline_orders_queue");
+
+          // Firebase के counters को ऑफलाइन बिलों के बराबर अपडेट करें
+          if (maxSyncedBill > 0) {
+            const counterRef = doc(db, "settings", "counters");
+            await runTransaction(db, async (tx) => {
+              const snap = await tx.get(counterRef);
+              const serverBill = snap.exists() ? (Number(snap.data().lastBillNumber) || 0) : 0;
+              if (maxSyncedBill > serverBill) {
+                tx.set(counterRef, { lastBillNumber: maxSyncedBill, updatedAt: new Date() }, { merge: true });
+              }
+            });
+            const localCurr = Number(localStorage.getItem("bb_pos_local_bill_counter_pc") || "0");
+            if (maxSyncedBill > localCurr) {
+              localStorage.setItem("bb_pos_local_bill_counter_pc", String(maxSyncedBill));
+            }
+          }
+        }
+      }
+
+      // 1b. Offline Audit Logs Sync
+      const offlineAuditStr = localStorage.getItem("bb_pos_audit_logs");
+      if (offlineAuditStr) {
+        const auditQueue = JSON.parse(offlineAuditStr);
+        if (auditQueue.length > 0) {
+          for (const aLog of auditQueue) {
+            await addDoc(collection(db, "audit_logs"), aLog);
+          }
+          localStorage.removeItem("bb_pos_audit_logs");
         }
       }
 
