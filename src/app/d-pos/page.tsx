@@ -2919,15 +2919,23 @@ const generateNextCategoryCode = (catName: string, currentList = products, exclu
     const unsubscribe = onSnapshot(q, (snapshot) => {
       const dbOrders = snapshot.docs.map((doc) => ({ id: doc.id, ...doc.data() }));
       
-      // 🔥 ऑफ़लाइन ऑर्डर्स को लोकल स्टोरेज से निकालकर लाइव ऑर्डर्स में सबसे ऊपर जोड़ें
+      // 🔥 ऑफ़लाइन ऑर्डर्स और क्लाउड ऑर्डर्स को बिना डुप्लीकेट किए मिलाएँ
       const offlineQueueStr = localStorage.getItem("bb_pos_offline_orders_queue");
-      let offlineOrders = [];
+      let offlineOrders: any[] = [];
       if (offlineQueueStr) {
         try { offlineOrders = JSON.parse(offlineQueueStr); } catch (e) {}
       }
-      
-      // दोनों लिस्ट को मिला दें (Offline वाले ऊपर दिखेंगे)
-      setLiveOrders([...offlineOrders, ...dbOrders]);
+
+      const mergedOrdersMap = new Map();
+      offlineOrders.forEach((o: any) => {
+        const oid = o.clientOrderId || o.id;
+        if (oid) mergedOrdersMap.set(oid, { ...o, id: oid, isOfflinePending: true });
+      });
+      dbOrders.forEach((o: any) => {
+        if (!mergedOrdersMap.has(o.id)) mergedOrdersMap.set(o.id, o);
+      });
+
+      setLiveOrders(Array.from(mergedOrdersMap.values()));
 
       if (isInitialOrdersLoad.current) {
         isInitialOrdersLoad.current = false;
