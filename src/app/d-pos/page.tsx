@@ -4081,30 +4081,31 @@ const handleFinalCheckoutAndPrintBill = async () => {
     const finalTotal = getTotalBillPrice();
     const discountAmt = getCalculatedDiscountAmount();
     const cleanPhone = getSanitizedPhone(customerPhone);
-    
-  // 👉 FIX 2: 10 अंकों का नंबर होने पर ही पॉइंट्स दें
-   let earned = cleanPhone.length === 10 ? Math.floor(subtotal / 100) : 0;
+
+    let earned = cleanPhone.length === 10 ? Math.floor(subtotal / 100) : 0;
     const redeemed = isRedeemingPoints ? pointsToRedeem : 0;
 
     try {
       let billNumber: number | string = activeEditingBillNumber || '';
       let token: number | string = activeEditingPreviousOrder?.tokenNumber || '';
+      let generatedOfflineFlag = !navigator.onLine;
+
       if (!billNumber || !token) {
         const generated = await getNextBillAndTokenAtomic();
         if (!billNumber) billNumber = generated.billNumber;
         if (!token) token = generated.tokenNumber;
+        if (generated.generatedOffline) generatedOfflineFlag = true;
       }
-      // 👉 Offline के लिए लॉजिक
+
       let gamePtsDeductedOffline = Math.min(redeemed, customerGamePoints);
       let loyPtsDeductedOffline = redeemed - gamePtsDeductedOffline;
       let remainingPts = Math.max(0, customerPoints - loyPtsDeductedOffline) + earned;
       let remainingGamePts = customerGamePoints - gamePtsDeductedOffline;
 
-      // 👉 FIX: Firestore से असली पुराना बिल चेक करें ताकि Re-Edit पर डबल अमाउंट/पॉइंट न जुड़े
       let prevOrderData: any = activeEditingPreviousOrder;
-      if (activeEditingOrderId && navigator.onLine) {
+      if (activeEditingOrderId && navigator.onLine && !generatedOfflineFlag) {
         try {
-          const prevSnap = await getDoc(doc(db, "orders", activeEditingOrderId));
+          const prevSnap = await promiseWithTimeout(getDoc(doc(db, "orders", activeEditingOrderId)), 1500);
           if (prevSnap.exists()) {
             prevOrderData = { id: prevSnap.id, ...prevSnap.data() };
           }
@@ -4120,122 +4121,138 @@ const handleFinalCheckoutAndPrintBill = async () => {
           prevOrderData.paymentSettled)
       );
 
-      if (wasPrevOrderProcessed && prevOrderPhone.length === 10 && prevOrderPhone !== cleanPhone && navigator.onLine) {
+      if (wasPrevOrderProcessed && prevOrderPhone.length === 10 && prevOrderPhone !== cleanPhone && navigator.onLine && !generatedOfflineFlag) {
         try {
           const oldUserRef = doc(db, "customer_points", prevOrderPhone);
-          const oldUserSnap = await getDoc(oldUserRef);
+          const oldUserSnap = await promiseWithTimeout(getDoc(oldUserRef), 1500);
           if (oldUserSnap.exists()) {
             const oldU = oldUserSnap.data();
             const oldBillTotal = Number(prevOrderData.total) || 0;
             const oldBillEarned = Number(prevOrderData.pointsEarned) || 0;
             const oldBillRedeemed = Number(prevOrderData.pointsRedeemed) || 0;
-            await setDoc(oldUserRef, {
-              totalSpent: Math.max(0, (Number(oldU.totalSpent) || 0) - oldBillTotal),
-              totalVisits: Math.max(0, (Number(oldU.totalVisits) || 0) - 1),
-              points: Math.max(0, (Number(oldU.points) || 0) - oldBillEarned + oldBillRedeemed)
-            }, { merge: true });
+            await promiseWithTimeout(
+              setDoc(oldUserRef, {
+                totalSpent: Math.max(0, (Number(oldU.totalSpent) || 0) - oldBillTotal),
+                totalVisits: Math.max(0, (Number(oldU.totalVisits) || 0) - 1),
+                points: Math.max(0, (Number(oldU.points) || 0) - oldBillEarned + oldBillRedeemed)
+              }, { merge: true }),
+              1500
+            );
           }
         } catch (e) {}
       }
 
-      if (cleanPhone.length === 10 && navigator.onLine) {
+      if (cleanPhone.length === 10) {
+        let canUseCloudCustomer = navigator.onLine && !generatedOfflineFlag;
+        let userDocData: any = null;
         const userRef = doc(db, "customer_points", cleanPhone);
-        const userDoc = await getDoc(userRef);
-        let prevPoints = 0;
-        let prevGamePoints = 0; 
-        let prevSpent = 0;
-        let prevVisits = 0;
-        
-        if (userDoc.exists()) {
-          const data = userDoc.data();
-          prevPoints = Number(data.points) || 0;
-          prevGamePoints = Number(data.gamePoints) || 0; 
-          prevSpent = Number(data.totalSpent) || 0;
-          prevVisits = Number(data.totalVisits) || 0;
+
+        if (canUseCloudCustomer) {
+          try {
+            const userDoc = await promiseWithTimeout(getDoc(userRef), 2000);
+            if (userDoc.exists()) userDocData = userDoc.data();
+          } catch (e) {
+            canUseCloudCustomer = false;
+          }
         }
 
-        const isSameCustomerReEdit = wasPrevOrderProcessed && prevOrderPhone === cleanPhone;
+        if (canUseCloudCustomer) {
+          const prevPoints = Number(userDocData?.points) || 0;
+          const prevGamePoints = Number(userDocData?.gamePoints) || 0;
+          const prevSpent = Number(userDocData?.totalSpent) || 0;
+          const prevVisits = Number(userDocData?.totalVisits) || 0;
+          const isSameCustomerReEdit = wasPrevOrderProcessed && prevOrderPhone === cleanPhone;
 
-        let newSpent = prevSpent + finalTotal;
-        let newVisits = prevVisits + 1;
+          let newSpent = prevSpent + finalTotal;
+          let newVisits = prevVisits + 1;
 
-        if (isSameCustomerReEdit) {
-          const oldTotal = Number(prevOrderData.total) || 0;
-          const oldEarned = Number(prevOrderData.pointsEarned) || 0;
-          const oldRedeemed = Number(prevOrderData.pointsRedeemed) || 0;
+          if (isSameCustomerReEdit) {
+            const oldTotal = Number(prevOrderData.total) || 0;
+            const oldEarned = Number(prevOrderData.pointsEarned) || 0;
+            const oldRedeemed = Number(prevOrderData.pointsRedeemed) || 0;
+            const spentBeforeOldBill = Math.max(0, prevSpent - oldTotal);
+            newSpent = spentBeforeOldBill + finalTotal;
+            earned = Math.floor(newSpent / 100) - Math.floor(spentBeforeOldBill / 100);
+            const gamePtsDeducted = Math.min(redeemed, prevGamePoints);
+            const loyPtsDeducted = redeemed - gamePtsDeducted;
+            const rolledBackPoints = prevPoints - oldEarned + oldRedeemed;
+            remainingPts = Math.max(0, rolledBackPoints - loyPtsDeducted) + Math.max(0, earned);
+            remainingGamePts = prevGamePoints - gamePtsDeducted;
+            newVisits = prevVisits;
+          } else {
+            earned = Math.floor(newSpent / 100) - Math.floor(prevSpent / 100);
+            const gamePtsDeducted = Math.min(redeemed, prevGamePoints);
+            const loyPtsDeducted = redeemed - gamePtsDeducted;
+            remainingPts = Math.max(0, prevPoints - loyPtsDeducted) + Math.max(0, earned);
+            remainingGamePts = prevGamePoints - gamePtsDeducted;
+          }
 
-          const spentBeforeOldBill = Math.max(0, prevSpent - oldTotal);
-          newSpent = spentBeforeOldBill + finalTotal;
-          earned = Math.floor(newSpent / 100) - Math.floor(spentBeforeOldBill / 100);
+          const updatedCustomerData = {
+            name: customerName || "Walk-in Guest",
+            phone: cleanPhone,
+            points: remainingPts,
+            gamePoints: remainingGamePts,
+            totalSpent: newSpent,
+            totalVisits: newVisits,
+            lastBillNumber: billNumber,
+            lastBillAmount: finalTotal,
+            lastActive: new Date().toISOString()
+          };
 
-          let gamePtsDeducted = Math.min(redeemed, prevGamePoints);
-          let loyPtsDeducted = redeemed - gamePtsDeducted;
-
-          const rolledBackPoints = prevPoints - oldEarned + oldRedeemed;
-          remainingPts = Math.max(0, rolledBackPoints - loyPtsDeducted) + Math.max(0, earned);
-          remainingGamePts = prevGamePoints - gamePtsDeducted; 
-          newVisits = prevVisits; 
+          try {
+            await promiseWithTimeout(setDoc(userRef, updatedCustomerData, { merge: true }), 2000);
+          } catch (e) {
+            const custQueue = JSON.parse(localStorage.getItem("bb_pos_offline_customers_queue") || "[]");
+            const filtered = custQueue.filter((c: any) => c.phone !== cleanPhone);
+            filtered.push(updatedCustomerData);
+            localStorage.setItem("bb_pos_offline_customers_queue", JSON.stringify(filtered));
+          }
         } else {
-          newSpent = prevSpent + finalTotal;
-          earned = Math.floor(newSpent / 100) - Math.floor(prevSpent / 100);
-          
-          let gamePtsDeducted = Math.min(redeemed, prevGamePoints);
-          let loyPtsDeducted = redeemed - gamePtsDeducted;
-
-          remainingPts = Math.max(0, prevPoints - loyPtsDeducted) + Math.max(0, earned);
-          remainingGamePts = prevGamePoints - gamePtsDeducted; 
-          newVisits = prevVisits + 1;
-        }
-
-        const updatedCustomerData = { 
-          name: customerName || "Walk-in Guest", 
-          phone: cleanPhone, 
-          points: remainingPts, 
-          gamePoints: remainingGamePts, 
-          totalSpent: newSpent,
-          totalVisits: newVisits,
-          lastBillNumber: billNumber, 
-          lastBillAmount: finalTotal, 
-          lastActive: new Date().toISOString()
-        };
-
-        if (navigator.onLine) {
-          await setDoc(userRef, updatedCustomerData, { merge: true });
-        } else {
+          const offlineCustomerData = {
+            name: customerName || "Walk-in Guest",
+            phone: cleanPhone,
+            points: remainingPts,
+            gamePoints: remainingGamePts,
+            lastBillNumber: billNumber,
+            lastBillAmount: finalTotal,
+            lastActive: new Date().toISOString()
+          };
           const custQueue = JSON.parse(localStorage.getItem("bb_pos_offline_customers_queue") || "[]");
           const filtered = custQueue.filter((c: any) => c.phone !== cleanPhone);
-          filtered.push(updatedCustomerData);
+          filtered.push(offlineCustomerData);
           localStorage.setItem("bb_pos_offline_customers_queue", JSON.stringify(filtered));
         }
       } else {
-        // बिना मोबाइल वाले ग्राहकों के लिए
         remainingPts = Math.max(0, customerPoints - redeemed) + earned;
       }
-      const orderObj = { 
+
+      const clientOrderId = activeEditingOrderId || `POS_${terminalId}_${Date.now()}_${Math.random().toString(36).slice(2, 6)}`;
+      const orderObj: any = {
+        clientOrderId,
         billNumber,
-        tokenNumber: token, 
-        customerName: customerName || "Walk-in Guest", 
-        customerPhone: cleanPhone ? `+91${cleanPhone}` : "", 
-        items: cart, 
-        subtotal, 
-        discountType, 
-        discountValue, 
-        discountAmount: discountAmt, 
-        gstRate: gstEnabled ? gstRate : 0, 
-        gstAmount: getGstAmountCalculated(), 
-        deliveryFee: getDeliveryCharge(), 
-        packingCharge: getPackingCharge(), 
+        tokenNumber: token,
+        customerName: customerName || "Walk-in Guest",
+        customerPhone: cleanPhone ? `+91${cleanPhone}` : "",
+        items: cart,
+        subtotal,
+        discountType,
+        discountValue,
+        discountAmount: discountAmt,
+        gstRate: gstEnabled ? gstRate : 0,
+        gstAmount: getGstAmountCalculated(),
+        deliveryFee: getDeliveryCharge(),
+        packingCharge: getPackingCharge(),
         total: finalTotal,
-        timestamp: new Date(), 
-        status: 'unsettled', 
+        timestamp: new Date(),
+        status: 'unsettled',
         paymentSettled: false,
-        fulfillmentType, 
-        deliveryArea: fulfillmentType === "delivery" ? selectedArea.name : "", 
-        tableNumber: fulfillmentType === 'table' ? tableNumber : '', 
-        paymentMethod, 
+        fulfillmentType,
+        deliveryArea: fulfillmentType === "delivery" ? selectedArea.name : "",
+        tableNumber: fulfillmentType === 'table' ? tableNumber : '',
+        paymentMethod,
         splitCashAmount: paymentMethod === 'split' ? splitCashAmount : 0,
         splitUpiAmount: paymentMethod === 'split' ? splitUpiAmount : 0,
-       source: 'PC_POS',
+        source: 'PC_POS',
         createdById: activeEditingPreviousOrder?.createdById || currentUser?.id || currentUser?.pin || 'staff',
         createdByName: activeEditingPreviousOrder?.createdByName || currentUser?.name || 'Staff',
         lastUpdatedBy: currentUser?.name || 'Staff',
@@ -4243,7 +4260,7 @@ const handleFinalCheckoutAndPrintBill = async () => {
         lastUpdatedTerminal: terminalId,
         address,
         pointsEarned: earned,
-        pointsRedeemed: redeemed, 
+        pointsRedeemed: redeemed,
         pointsDiscount: redeemed,
         remainingPoints: remainingPts,
         customerPoints: remainingPts,
@@ -4259,24 +4276,42 @@ const handleFinalCheckoutAndPrintBill = async () => {
         }
       };
 
+      const saveOrderOfflineQueue = () => {
+        try {
+          const cachedQueue = JSON.parse(localStorage.getItem("bb_pos_offline_orders_queue") || "[]");
+          const filtered = cachedQueue.filter((o: any) => o.clientOrderId !== clientOrderId);
+          filtered.push({ ...orderObj, id: clientOrderId, isOfflinePending: true });
+          localStorage.setItem("bb_pos_offline_orders_queue", JSON.stringify(filtered));
+        } catch (e) {
+          toast.error("Offline storage full! Please connect to internet.");
+        }
+      };
+
       if (activeEditingOrderId) {
-        if (navigator.onLine) {
-          await updateDoc(doc(db, "orders", activeEditingOrderId), orderObj);
+        let updatedOnline = false;
+        if (navigator.onLine && !generatedOfflineFlag) {
+          try {
+            await promiseWithTimeout(updateDoc(doc(db, "orders", activeEditingOrderId), orderObj), 2500);
+            updatedOnline = true;
+          } catch (e) {}
+        }
+        if (!updatedOnline) {
+          queueOfflineUpdate("orders", activeEditingOrderId, orderObj, 'update');
         }
         setLiveOrders(prev => prev.map(o => o.id === activeEditingOrderId ? { id: o.id, ...orderObj } : o));
       } else {
-        if (navigator.onLine) {
-          const docRef = await addDoc(collection(db, "orders"), orderObj);
-          setLiveOrders(prev => [{ id: docRef.id, ...orderObj }, ...prev]);
-        } else {
+        let savedOnline = false;
+        if (navigator.onLine && !generatedOfflineFlag) {
           try {
-            const cachedQueue = JSON.parse(localStorage.getItem("bb_pos_offline_orders_queue") || "[]");
-            cachedQueue.push(orderObj);
-            localStorage.setItem("bb_pos_offline_orders_queue", JSON.stringify(cachedQueue));
-          } catch (e) {
-            toast.error("Offline storage full! Please connect to internet.");
-          }
+            await promiseWithTimeout(setDoc(doc(db, "orders", clientOrderId), orderObj, { merge: true }), 2500);
+            savedOnline = true;
+          } catch (e) {}
         }
+        if (!savedOnline) {
+          saveOrderOfflineQueue();
+          toast("ऑफलाइन मोड में बिल सेव व प्रिंट हो रहा है ⚡", { icon: '💾' });
+        }
+        setLiveOrders(prev => [{ id: clientOrderId, ...orderObj, isOfflinePending: !savedOnline }, ...prev]);
       }
 
       triggerBeep('success');
@@ -4297,33 +4332,32 @@ const handleFinalCheckoutAndPrintBill = async () => {
         await handlePrintReceiptDirect(orderObj, true);
       }
 
-      fetchAllCustomers(); 
-      
+      fetchAllCustomers();
+
       const tenderedAmt = Number(cashTendered) || 0;
       if (cashTenderEnabled && paymentMethod === 'cash' && tenderedAmt > finalTotal) {
-         setCompletedOrderChange({ 
-           total: finalTotal, 
-           tendered: tenderedAmt, 
-           change: tenderedAmt - finalTotal 
+         setCompletedOrderChange({
+           total: finalTotal,
+           tendered: tenderedAmt,
+           change: tenderedAmt - finalTotal
          });
       }
 
       toast.success(`बिल #${billNumber} प्रिंट हुआ! (Daily Bills से सेटल करें)`);
-      // Reset state & default pickup
       setCart([]);
-      setCustomerPhone(''); 
+      setCustomerPhone('');
       setGuestMen('');
       setGuestWomen('');
       setGuestKids('');
-      setCustomerName(''); 
-      setCartCustSearchInput(''); 
-      setCustomerGamePoints(0); 
+      setCustomerName('');
+      setCartCustSearchInput('');
+      setCustomerGamePoints(0);
       setAddress('');
-      setCustomerPoints(0); 
-      setDiscountValue(0); 
+      setCustomerPoints(0);
+      setDiscountValue(0);
       setIsDiscountOpen(false);
       setShowNewCustForm(false);
-      setIsRedeemingPoints(false); 
+      setIsRedeemingPoints(false);
       setPointsToRedeem(0);
       setCashTendered('');
       setAppliedPromoName(null);
@@ -4331,11 +4365,11 @@ const handleFinalCheckoutAndPrintBill = async () => {
       setFulfillmentType('pickup');
       setTableNumber('Table 1');
       setApplyDeliveryFee(false);
-      setApplyPackingCharge(false); // 👈 पैकिंग चार्ज रीसेट
+      setApplyPackingCharge(false);
       setActiveEditingOrderId(null);
       setActiveEditingBillNumber(null);
       setActiveEditingOriginalItems([]);
-      setActiveEditingPreviousOrder(null); 
+      setActiveEditingPreviousOrder(null);
       localStorage.removeItem("bb_pos_saved_cart_pc");
       setTimeout(() => searchInputRef.current?.focus(), 80);
     } catch (err) {
