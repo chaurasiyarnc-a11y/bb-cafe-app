@@ -2227,49 +2227,66 @@ const toTitleCase = (val: string) =>
     (setter: React.Dispatch<React.SetStateAction<string>>) =>
     (e: React.ChangeEvent<HTMLInputElement | HTMLTextAreaElement>) =>
       handleTitleCaseInput(e, setter);
-  // 👉 Multi-User Atomic Bill & Token Generator (सभी डिवाइस में हमेशा यूनिक नंबर)
-  const getNextBillAndTokenAtomic = async (): Promise<{ billNumber: number | string; tokenNumber: number | string }> => {
-    const todayStr = new Date().toISOString().split('T')[0];
+  // 👉 Multi-User Atomic Bill & Token Generator (Online + Complete Offline Safe)
+  const getNextBillAndTokenAtomic = async (): Promise<{ billNumber: number; tokenNumber: number; generatedOffline?: boolean }> => {
+    const todayStr = getTodayLocalYMD();
 
     if (!navigator.onLine) {
-      const offSeq = Number(localStorage.getItem("bb_pos_offline_seq") || "0") + 1;
-      localStorage.setItem("bb_pos_offline_seq", String(offSeq));
-      const shortTerm = terminalId.replace('TERM-', '').slice(0, 3);
-      return {
-        billNumber: `OFF-${shortTerm}-${offSeq}`,
-        tokenNumber: `OFF-${offSeq}`
-      };
+      const localRes = allocateLocalOfflineBillAndToken();
+      setManualInvoiceCounterInput(String(localRes.billNumber + 1));
+      return { ...localRes, generatedOffline: true };
     }
 
-    const counterRef = doc(db, "settings", "counters");
-    const result = await runTransaction(db, async (transaction) => {
-      const snap = await transaction.get(counterRef);
-      let lastBill = 199;
-      let lastToken = 0;
-      let tokenDate = todayStr;
+    try {
+      const counterRef = doc(db, "settings", "counters");
+      const localFloor = Number(localStorage.getItem("bb_pos_local_bill_counter_pc") || "0");
+      const hasPendingOfflineOrders = JSON.parse(localStorage.getItem("bb_pos_offline_orders_queue") || "[]").length > 0;
 
-      if (snap.exists()) {
-        const data = snap.data();
-        lastBill = Number(data.lastBillNumber) || 199;
-        lastToken = Number(data.lastTokenNumber) || 0;
-        tokenDate = data.tokenDate || todayStr;
-      }
+      const result = await promiseWithTimeout(
+        runTransaction(db, async (transaction) => {
+          const snap = await transaction.get(counterRef);
+          let lastBill = 199;
+          let lastToken = 0;
+          let tokenDate = todayStr;
 
-      const nextBill = lastBill + 1;
-      const nextToken = tokenDate === todayStr ? lastToken + 1 : 1;
+          if (snap.exists()) {
+            const data = snap.data();
+            lastBill = Number(data.lastBillNumber) || 199;
+            lastToken = Number(data.lastTokenNumber) || 0;
+            tokenDate = data.tokenDate || todayStr;
+          }
 
-      transaction.set(counterRef, {
-        lastBillNumber: nextBill,
-        lastTokenNumber: nextToken,
-        tokenDate: todayStr,
-        updatedAt: new Date()
-      }, { merge: true });
+          // यदि लोकल ऑफलाइन बिल अभी सिंक होने बाकी हैं, तो उससे आगे का नंबर दें
+          if (hasPendingOfflineOrders && localFloor > lastBill) {
+            lastBill = localFloor;
+          }
 
-      return { billNumber: nextBill, tokenNumber: nextToken };
-    });
+          const nextBill = lastBill + 1;
+          const nextToken = tokenDate === todayStr ? lastToken + 1 : 1;
 
-    setManualInvoiceCounterInput(String(Number(result.billNumber) + 1));
-    return result;
+          transaction.set(counterRef, {
+            lastBillNumber: nextBill,
+            lastTokenNumber: nextToken,
+            tokenDate: todayStr,
+            updatedAt: new Date()
+          }, { merge: true });
+
+          return { billNumber: nextBill, tokenNumber: nextToken };
+        }),
+        2500
+      );
+
+      localStorage.setItem("bb_pos_local_bill_counter_pc", String(result.billNumber));
+      localStorage.setItem("bb_pos_local_token_date_pc", todayStr);
+      localStorage.setItem("bb_pos_local_token_counter_pc", String(result.tokenNumber));
+      setManualInvoiceCounterInput(String(Number(result.billNumber) + 1));
+      return { ...result, generatedOffline: false };
+    } catch (err) {
+      // Router ऑन है लेकिन नेट बंद/स्लो है -> तुरंत ऑफलाइन नंबर से बिल निकालें
+      const localRes = allocateLocalOfflineBillAndToken();
+      setManualInvoiceCounterInput(String(localRes.billNumber + 1));
+      return { ...localRes, generatedOffline: true };
+    }
   };
   const triggerBeep = (type: 'tap' | 'success' | 'alarm') => {
     try {
