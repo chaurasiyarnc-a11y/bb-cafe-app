@@ -2648,8 +2648,8 @@ const toTitleCase = (val: string) =>
     if (savedMonthlyTarget) { setMonthlySalesTarget(Number(savedMonthlyTarget) || 150000); setTargetMonthInput(savedMonthlyTarget); }
     const savedDailyTarget = localStorage.getItem("bb_pos_daily_target");
     if (savedDailyTarget) { setDailySalesTarget(Number(savedDailyTarget) || 5000); setTargetDailyInput(savedDailyTarget); }
-    const savedCounter = localStorage.getItem("bb_pos_local_bill_counter_pc");
-    if (!savedCounter || Number(savedCounter) < 199 || Number(savedCounter) >= 10000) {
+  const savedCounter = localStorage.getItem("bb_pos_local_bill_counter_pc");
+    if (!savedCounter || isNaN(Number(savedCounter)) || Number(savedCounter) < 1) {
       localStorage.setItem("bb_pos_local_bill_counter_pc", "199");
       setManualInvoiceCounterInput("200");
     } else {
