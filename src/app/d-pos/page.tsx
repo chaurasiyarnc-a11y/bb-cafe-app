@@ -165,6 +165,40 @@ const getCategoryBaseCode = (catName: string): number => {
   if (c.includes('rice') || c.includes('khichdi') || c.includes('biryani')) return 900;
   return 1000;
 };
+// 👉 Local IST Date (YYYY-MM-DD) ताकि रात 12 से सुबह 5:30 के बीच तारीख न बदले
+const getTodayLocalYMD = () => {
+  const d = new Date();
+  return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;
+};
+
+// 👉 Timeout Helper: अगर Wi-Fi ऑन हो लेकिन इंटरनेट न हो, तो 2.5 सेकंड में Offline Fallback दे देगा
+const promiseWithTimeout = <T,>(promise: Promise<T>, ms = 2500): Promise<T> => {
+  return new Promise((resolve, reject) => {
+    const timer = setTimeout(() => reject(new Error('NETWORK_TIMEOUT')), ms);
+    promise
+      .then((res) => { clearTimeout(timer); resolve(res); })
+      .catch((err) => { clearTimeout(timer); reject(err); });
+  });
+};
+
+// 👉 Offline होने पर Real Sequential Bill Number & Token जनरेटर
+const allocateLocalOfflineBillAndToken = (): { billNumber: number; tokenNumber: number } => {
+  const todayStr = getTodayLocalYMD();
+  const lastLocalBill = Number(localStorage.getItem("bb_pos_local_bill_counter_pc") || "199");
+  const nextBill = (isNaN(lastLocalBill) || lastLocalBill < 1 ? 199 : lastLocalBill) + 1;
+  localStorage.setItem("bb_pos_local_bill_counter_pc", String(nextBill));
+
+  const savedTokenDate = localStorage.getItem("bb_pos_local_token_date_pc");
+  const lastToken = savedTokenDate === todayStr
+    ? Number(localStorage.getItem("bb_pos_local_token_counter_pc") || "0")
+    : 0;
+  const nextToken = lastToken + 1;
+  localStorage.setItem("bb_pos_local_token_date_pc", todayStr);
+  localStorage.setItem("bb_pos_local_token_counter_pc", String(nextToken));
+
+  return { billNumber: nextBill, tokenNumber: nextToken };
+};
+
 // 👉 NEW: Offline Update Queue Helper
 const queueOfflineUpdate = (coll: string, id: string, data: any, action = 'update') => {
   const q = JSON.parse(localStorage.getItem('bb_pos_offline_updates_queue') || '[]');
